@@ -463,6 +463,38 @@
             </select>
           </div>
 
+          <div class="pt-2 border-t border-stone-800/80 space-y-2">
+            <div>
+              <p class="text-sm font-semibold text-white">朗讀聲音</p>
+              <p class="text-xs text-stone-400">更換例句與單字的 TTS 聲音。這個選擇只存在這台裝置，手機與電腦要各自設定。</p>
+            </div>
+            <select id="settingVoice" onchange="changeVoice(this.value)" class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3 py-2 text-xs text-stone-200">
+              <option value="auto">自動（推薦）</option>
+            </select>
+            <p id="voiceHint" class="text-[11px] text-stone-500"></p>
+            <div class="flex items-center justify-between">
+              <p class="text-xs text-stone-400">音調</p>
+              <select id="settingPitch" onchange="changePitch(this.value)" class="bg-stone-950 border border-stone-800 rounded-xl px-3 py-1.5 text-xs text-stone-200">
+                <option value="0.9">0.9 偏低沉</option>
+                <option value="1" selected>1.0 標準</option>
+                <option value="1.1">1.1 偏明亮</option>
+              </select>
+            </div>
+            <button onclick="previewVoice()" class="text-xs px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-750 text-amber-400 border border-stone-700 transition flex items-center gap-1.5">
+              <span>🔊</span> 試聽這個聲音（一整句英文）
+            </button>
+            <details class="text-xs text-stone-400">
+              <summary class="cursor-pointer text-amber-400">怎麼讓聲音更像真人？</summary>
+              <ul class="list-disc pl-5 mt-2 space-y-1.5">
+                <li><b>電腦 Edge 瀏覽器</b>：內建「Microsoft Aria / Jenny / Guy Online (Natural)」，是目前最像真人的免費聲音（需要連網）。</li>
+                <li><b>iPhone</b>：到「設定 ➔ 輔助使用 ➔ 朗讀內容 ➔ 聲音 ➔ 英文」，下載標示「增強版」或「高音質」的聲音（例如 Ava、Samantha、Evan），回來後重新整理，在上方選單就會出現。</li>
+                <li><b>Android Chrome</b>：選名稱含「Google」的聲音。可在手機「設定 ➔ 文字轉語音輸出」下載更高品質的語音包。</li>
+                <li><b>電腦 Chrome</b>：選「Google US English」。</li>
+                <li>單字本身如果有線上真人錄音，會優先播放錄音；沒有錄音或例句才使用上面選的 TTS 聲音。</li>
+              </ul>
+            </details>
+          </div>
+
           <div class="pt-2">
             <button onclick="testPronunciation()" class="text-xs px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-750 text-amber-400 border border-stone-700 transition flex items-center gap-1.5">
               <span>🔊</span> 測試發音效果 ("serendipity")
@@ -979,6 +1011,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         const utter = new SpeechSynthesisUtterance(cleanText);
         utter.lang = 'en-US';
         utter.rate = parseFloat(state.settings?.speechRate || 0.9);
+        applyVoice(utter);
         window.speechSynthesis.speak(utter);
       } catch (err) {
         console.error('Speech synthesis error:', err);
@@ -1005,10 +1038,126 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         const utter = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').trim());
         utter.lang = 'en-US';
         utter.rate = parseFloat(state.settings?.speechRate || 0.9);
+        applyVoice(utter);
         window.speechSynthesis.speak(utter);
       } catch (err) {
         console.error('Speech synthesis error:', err);
       }
+    }
+
+    // ---------- 語音選擇（每台裝置各自儲存，不進備份、不同步） ----------
+    // 各裝置內建的聲音不同，所以選擇只存在本機 localStorage。
+    const VOICE_KEY = 'memoria_voice_v1';
+    const BAD_VOICE_RE = /(compact|espeak|novelty|albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|junior|organ|princess|ralph|trinoids|whisper|wobble|zarvox|superstar|fred|kathy|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy)/i;
+
+    function getVoicePref() {
+      try { return JSON.parse(localStorage.getItem(VOICE_KEY)) || {}; } catch (e) { return {}; }
+    }
+    function setVoicePref(pref) {
+      try { localStorage.setItem(VOICE_KEY, JSON.stringify(pref)); } catch (e) {}
+    }
+
+    function getEnglishVoices() {
+      if (!('speechSynthesis' in window)) return [];
+      return (window.speechSynthesis.getVoices() || []).filter(v => /^en[-_]/i.test(v.lang) || /^en$/i.test(v.lang));
+    }
+
+    // 估算「自然程度」分數：神經網路 / 高品質 / 系統主打聲音加分，機械音與趣味音扣分
+    function scoreVoice(v) {
+      const n = (v.name || '') + ' ' + (v.voiceURI || '');
+      let sc = 0;
+      if (/natural|neural/i.test(n)) sc += 100;          // Edge「Online (Natural)」
+      if (/premium/i.test(n)) sc += 90;                  // iOS / macOS 高品質
+      if (/enhanced/i.test(n)) sc += 70;                 // iOS / macOS 增強版
+      if (/siri/i.test(n)) sc += 65;
+      if (/google/i.test(n)) sc += 50;                   // Chrome / Android
+      if (/online/i.test(n)) sc += 30;
+      if (/(samantha|ava|allison|susan|zoe|evan|nathan|tom|aaron|nicky|jenny|aria|guy|sonia|ryan|libby|davis|michelle|emma|brian)/i.test(n)) sc += 20;
+      if (/en[-_]US/i.test(v.lang)) sc += 15;
+      else if (/en[-_](GB|AU|CA)/i.test(v.lang)) sc += 5;
+      if (BAD_VOICE_RE.test(n)) sc -= 200;
+      if (/compact/i.test(n)) sc -= 40;
+      if (v.localService === false) sc += 10;            // 雲端聲音通常較自然
+      return sc;
+    }
+
+    function pickBestVoice() {
+      const list = getEnglishVoices();
+      if (!list.length) return null;
+      return list.slice().sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
+    }
+
+    function resolveVoice() {
+      const list = getEnglishVoices();
+      if (!list.length) return null;
+      const pref = getVoicePref();
+      if (pref.voiceURI && pref.voiceURI !== 'auto') {
+        const hit = list.find(v => v.voiceURI === pref.voiceURI);
+        if (hit) return hit;
+      }
+      return pickBestVoice();
+    }
+
+    function applyVoice(utter) {
+      try {
+        const v = resolveVoice();
+        if (v) { utter.voice = v; utter.lang = v.lang; }
+        const pref = getVoicePref();
+        const pitch = parseFloat(pref.pitch);
+        if (pitch >= 0.5 && pitch <= 1.5) utter.pitch = pitch;
+      } catch (e) { console.warn('applyVoice failed', e); }
+    }
+
+    function renderVoiceUI() {
+      const sel = document.getElementById('settingVoice');
+      if (!sel) return;
+      const list = getEnglishVoices().slice().sort((a, b) => scoreVoice(b) - scoreVoice(a));
+      const pref = getVoicePref();
+      const best = pickBestVoice();
+      let html = '<option value="auto">自動（推薦' + (best ? '：' + escapeHtmlSafe(best.name) : '') + '）</option>';
+      list.forEach(v => {
+        const tag = /natural|neural|premium|enhanced/i.test(v.name) ? ' ⭐' : '';
+        html += '<option value="' + escapeHtmlSafe(v.voiceURI) + '">' + escapeHtmlSafe(v.name) + ' (' + escapeHtmlSafe(v.lang) + ')' + tag + '</option>';
+      });
+      sel.innerHTML = html;
+      sel.value = (pref.voiceURI && list.some(v => v.voiceURI === pref.voiceURI)) ? pref.voiceURI : 'auto';
+
+      const pitchEl = document.getElementById('settingPitch');
+      if (pitchEl) pitchEl.value = String(pref.pitch || 1);
+
+      const hint = document.getElementById('voiceHint');
+      if (hint) {
+        if (!('speechSynthesis' in window)) hint.textContent = '此瀏覽器不支援語音朗讀。';
+        else if (!list.length) hint.textContent = '尚未偵測到英文語音，請稍候幾秒，或重新整理頁面。';
+        else hint.textContent = '偵測到 ' + list.length + ' 個英文語音。名稱有 ⭐ 的通常最像真人。';
+      }
+    }
+
+    function escapeHtmlSafe(str) {
+      return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function changeVoice(uri) {
+      const pref = getVoicePref();
+      pref.voiceURI = uri;
+      setVoicePref(pref);
+      previewVoice();
+    }
+
+    function changePitch(val) {
+      const pref = getVoicePref();
+      pref.pitch = parseFloat(val);
+      setVoicePref(pref);
+      previewVoice();
+    }
+
+    function previewVoice() {
+      speakSentence('The quick brown fox jumps over the lazy dog. Nice to meet you!');
+    }
+
+    if ('speechSynthesis' in window) {
+      // 語音清單多半是非同步載入的
+      window.speechSynthesis.onvoiceschanged = () => { try { renderVoiceUI(); } catch (e) {} };
     }
 
     function testPronunciation() {
@@ -2030,6 +2179,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       if (rateEl && state.settings?.speechRate) rateEl.value = String(state.settings.speechRate);
       renderUpdateUI();
       renderSyncUI();
+      renderVoiceUI();
     }
 
     function toggleAutoPronounce(checked) {
@@ -2116,7 +2266,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     // 12b. APP VERSION & UPDATE CHECK
     // ==============================================
     // ⚠️ 發佈新版時：請同步修改此處與 sw.js 內的 APP_VERSION
-    const APP_VERSION = '1.3.0';
+    const APP_VERSION = '1.4.0';
     let updateInfo = { latest: null, available: false, lastChecked: null, error: null };
     let swRegistration = null;
     let isUpdating = false;
