@@ -582,6 +582,10 @@
             <button onclick="testPronunciation()" class="text-xs px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-750 text-amber-400 border border-stone-700 transition flex items-center gap-1.5">
               <span>🔊</span> 測試發音效果 ("serendipity")
             </button>
+            <button id="btnSpeechDiag" onclick="runSpeechDiag()" class="ml-2 text-xs px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-750 text-sky-300 border border-stone-700 transition inline-flex items-center gap-1.5">
+              <span>🔧</span> 朗讀診斷（沒聲音時按）
+            </button>
+            <pre id="speechDiagOut" class="hidden mt-3 p-3 rounded-xl bg-stone-950 border border-stone-800 text-[11px] leading-relaxed text-stone-300 whitespace-pre-wrap break-words select-text" style="user-select:text;-webkit-user-select:text;"></pre>
           </div>
         </div>
 
@@ -1113,8 +1117,11 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
           }
           const au = new Audio(audioUrl);
           currentAudioObj = au;
-          let fellBack = false;
-          const toTTS = () => { if (fellBack) return; fellBack = true; speakTextFallback(text); };
+          let fellBack = false, audioTimer = null;
+          const toTTS = () => { if (fellBack) return; fellBack = true; clearTimeout(audioTimer); try { au.pause(); } catch (e) {} speakTextFallback(text); };
+          au.addEventListener('playing', () => { clearTimeout(audioTimer); });
+          // 公司網路擋住錄音檔時，play() 可能一直卡住不報錯 → 3 秒沒開始播就改用語音朗讀
+          audioTimer = setTimeout(() => { if (!au.currentTime) toTTS(); }, 3000);
           au.onerror = toTTS;
           au.play().catch(err => {
             console.log('Online audio play blocked or offline, fallback to TTS:', err);
@@ -1218,6 +1225,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
           }
           next();
         };
+        window.__keepUtter = u; // 保持參照，避免 Chrome 把朗讀物件回收後事件不觸發
         try { synth.speak(u); } catch (e) { next(); }
       };
       tryNext();
@@ -1343,6 +1351,86 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
 
     function previewVoice() {
       speakSentence('The quick brown fox jumps over the lazy dog. Nice to meet you!');
+    }
+
+
+    // ---------- 朗讀診斷：一鍵找出為什麼沒聲音 ----------
+    async function runSpeechDiag() {
+      const out = document.getElementById('speechDiagOut');
+      const btn = document.getElementById('btnSpeechDiag');
+      if (!out) return;
+      out.classList.remove('hidden');
+      if (btn) { btn.disabled = true; btn.classList.add('opacity-60'); }
+      const lines = [];
+      const show = () => { out.textContent = lines.join('\n'); };
+      const log = (t) => { lines.push(t); show(); };
+      const ua = navigator.userAgent.match(/(Chrome|Edg|Firefox|Version)\/[\d.]+/g);
+      log('瀏覽器：' + (ua ? ua.join(' ') : navigator.userAgent.slice(0, 60)) + '　版本 v' + APP_VERSION);
+      log('網路：' + (navigator.onLine ? '連線中' : '離線'));
+
+      // A. 系統音訊輸出（嗶聲）
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AC();
+        if (ctx.state === 'suspended') await ctx.resume();
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.frequency.value = 880; g.gain.value = 0.15;
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(); await new Promise(r => setTimeout(r, 500)); osc.stop();
+        log('① 嗶聲測試：已送出 880Hz 嗶聲（AudioContext：' + ctx.state + '）→ 請問你有聽到嗎？');
+        ctx.close();
+      } catch (e) { log('① 嗶聲測試：失敗 ' + e.message); }
+
+      // B. 語音引擎
+      if (!('speechSynthesis' in window)) { log('② 此瀏覽器沒有 speechSynthesis'); finish(); return; }
+      const synth = window.speechSynthesis;
+      let all = synth.getVoices() || [];
+      if (!all.length) { await new Promise(r => setTimeout(r, 1200)); all = synth.getVoices() || []; }
+      const en = all.filter(v => /^en/i.test(v.lang));
+      log('② 語音引擎：共 ' + all.length + ' 個聲音，其中英文 ' + en.length + ' 個；狀態 speaking=' + synth.speaking + ' pending=' + synth.pending + ' paused=' + synth.paused);
+      en.slice(0, 8).forEach(v => log('　· ' + v.name + '（' + v.lang + '，' + (v.localService ? '本機' : '雲端') + '）'));
+      try { synth.cancel(); synth.resume(); } catch (e) {}
+
+      const testVoice = (label, voice, timeoutMs) => new Promise(resolve => {
+        const u = new SpeechSynthesisUtterance('Hello. This is a test.');
+        u.lang = voice ? voice.lang : 'en-US';
+        if (voice) u.voice = voice;
+        u.volume = 1; u.rate = 1;
+        let t0 = Date.now(), started = false, done = false;
+        const end = (msg) => { if (done) return; done = true; clearTimeout(wd); try { synth.cancel(); } catch (e) {} log(label + '：' + msg); setTimeout(resolve, 200); };
+        const wd = setTimeout(() => end(started ? '有開始但 ' + (timeoutMs / 1000) + ' 秒內沒結束' : '❌ ' + (timeoutMs / 1000) + ' 秒內完全沒反應（引擎沒有開始朗讀）'), timeoutMs);
+        u.onstart = () => { started = true; };
+        u.onend = () => end((started ? '✅ 正常播完' : '結束但沒有 start 事件') + '，約 ' + (Date.now() - t0) + 'ms');
+        u.onerror = (ev) => end('❌ 錯誤：' + (ev && ev.error));
+        window.__keepUtter = u;
+        try { synth.speak(u); } catch (e) { end('❌ speak() 例外：' + e.message); }
+      });
+
+      log('③ 逐一試聽（請注意有沒有聲音）…');
+      await testVoice('　預設聲音', null, 5000);
+      const local = en.find(v => v.localService) ;
+      if (local) await testVoice('　本機聲音 ' + local.name, local, 5000);
+      const cloud = en.find(v => !v.localService);
+      if (cloud) await testVoice('　雲端聲音 ' + cloud.name, cloud, 6000);
+
+      // C. 線上真人錄音檔
+      log('④ 線上錄音檔測試（單字發音用）…');
+      await new Promise(resolve => {
+        const a = new Audio('https://api.dictionaryapi.dev/media/pronunciations/en/serendipity-us.mp3');
+        a.volume = 1;
+        let fin = false;
+        const end = (m) => { if (fin) return; fin = true; clearTimeout(t); try { a.pause(); } catch (e) {} log('　錄音檔：' + m); resolve(); };
+        const t = setTimeout(() => end('❌ 5 秒內沒有開始播放（可能被網路擋住）'), 5000);
+        a.addEventListener('playing', () => end('✅ 開始播放'));
+        a.onerror = () => end('❌ 載入失敗（可能被網路擋住或網址失效）');
+        a.play().catch(e => end('❌ play() 被拒絕：' + (e && e.name)));
+      });
+      finish();
+
+      function finish() {
+        log('\n—— 診斷結束。請把這段文字截圖或複製給我，並告訴我：嗶聲有沒有聽到、哪一項有聽到聲音。');
+        if (btn) { btn.disabled = false; btn.classList.remove('opacity-60'); }
+      }
     }
 
     if ('speechSynthesis' in window) {
@@ -2479,7 +2567,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     // 12b. APP VERSION & UPDATE CHECK
     // ==============================================
     // ⚠️ 發佈新版時：請同步修改此處與 sw.js 內的 APP_VERSION
-    const APP_VERSION = '1.5.2';
+    const APP_VERSION = '1.5.3';
     let updateInfo = { latest: null, available: false, lastChecked: null, error: null };
     let swRegistration = null;
     let isUpdating = false;
@@ -3580,8 +3668,10 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         try {
           const a = new Audio(card.audioUrl);
           currentAudioObj = a;
+          let at = setTimeout(() => { if (!finished && !a.currentTime) { try { a.pause(); } catch (e) {} speak(); } }, 3000);
+          a.addEventListener('playing', () => clearTimeout(at));
           a.onended = fin;
-          a.onerror = () => { if (!finished) speak(); };
+          a.onerror = () => { clearTimeout(at); if (!finished) speak(); };
           a.play().catch(() => { if (!finished) speak(); });
           return;
         } catch (e) { /* fall through to TTS */ }
