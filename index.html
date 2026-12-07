@@ -554,6 +554,7 @@
               <option value="auto">自動（推薦）</option>
             </select>
             <p id="voiceHint" class="text-[11px] text-stone-500"></p>
+            <p id="speechNote" class="hidden text-[11px] text-amber-300"></p>
             <div class="flex items-center justify-between">
               <p class="text-xs text-stone-400">音調</p>
               <select id="settingPitch" onchange="changePitch(this.value)" class="bg-stone-950 border border-stone-800 rounded-xl px-3 py-1.5 text-xs text-stone-200">
@@ -1110,10 +1111,14 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
             currentAudioObj.pause();
             currentAudioObj = null;
           }
-          currentAudioObj = new Audio(audioUrl);
-          currentAudioObj.play().catch(err => {
+          const au = new Audio(audioUrl);
+          currentAudioObj = au;
+          let fellBack = false;
+          const toTTS = () => { if (fellBack) return; fellBack = true; speakTextFallback(text); };
+          au.onerror = toTTS;
+          au.play().catch(err => {
             console.log('Online audio play blocked or offline, fallback to TTS:', err);
-            speakTextFallback(text);
+            toTTS();
           });
           return;
         } catch (e) {
@@ -1126,24 +1131,101 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     }
 
     function speakTextFallback(text) {
-      if (!('speechSynthesis' in window)) {
-        console.warn('Speech synthesis not supported in this browser.');
-        return;
-      }
-      try {
-        window.speechSynthesis.cancel();
-        // Clean text (remove phonetic brackets, slashes, etc.)
-        const cleanText = text.replace(/\[.*?\]|\/.*?\/|\(.*?\)/g, '').split('\n')[0].trim();
-        if (!cleanText) return;
+      // 去掉音標括號、斜線等，只取第一行
+      const cleanText = String(text || '').replace(/\[.*?\]|\/.*?\/|\(.*?\)/g, '').split('\n')[0].trim();
+      if (!cleanText) return;
+      speakText(cleanText);
+    }
 
-        const utter = new SpeechSynthesisUtterance(cleanText);
-        utter.lang = 'en-US';
-        utter.rate = parseFloat(state.settings?.speechRate || 0.9);
-        applyVoice(utter);
-        window.speechSynthesis.speak(utter);
-      } catch (err) {
-        console.error('Speech synthesis error:', err);
+    // ---------- 統一的朗讀函式：聲音失敗時自動換一個，最後用瀏覽器預設聲音 ----------
+    function setSpeechNote(msg) {
+      const el = document.getElementById('speechNote');
+      if (el) { el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
+      if (!msg) return;
+      let t = document.getElementById('speechToast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'speechToast';
+        t.className = 'fixed left-1/2 -translate-x-1/2 bottom-24 z-[200] max-w-[90vw] px-4 py-2.5 rounded-xl bg-stone-800 border border-stone-600 text-stone-100 text-xs shadow-lg';
+        document.body.appendChild(t);
       }
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(t._h);
+      t._h = setTimeout(() => { t.style.display = 'none'; }, 4500);
+    }
+
+    function speakText(text, done) {
+      let finished = false;
+      const fin = () => { if (finished) return; finished = true; if (done) { try { done(); } catch (e) {} } };
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean) { fin(); return; }
+      if (!('speechSynthesis' in window)) { setSpeechNote('這個瀏覽器不支援語音朗讀。'); fin(); return; }
+      const synth = window.speechSynthesis;
+      try {
+        if (currentAudioObj) { currentAudioObj.pause(); currentAudioObj = null; }
+        // 只在真的有東西在播時才 cancel（Chrome 在 cancel 後立刻 speak 有時會無聲）
+        if (synth.speaking || synth.pending) synth.cancel();
+        if (synth.paused) synth.resume();
+      } catch (e) {}
+
+      const voices = getEnglishVoices();
+      const first = resolveVoice();
+      const localBest = voices.filter(v => v.localService !== false && !BAD_VOICE_RE.test(v.name || ''))
+        .sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] || null;
+      const attempts = [];
+      if (first) attempts.push(first);
+      if (localBest && localBest !== first) attempts.push(localBest);
+      attempts.push(null); // 瀏覽器預設聲音
+      const pref = getVoicePref();
+      const pitch = parseFloat(pref.pitch);
+      let i = 0;
+
+      const tryNext = () => {
+        if (finished) return;
+        if (i >= attempts.length) {
+          setSpeechNote('朗讀失敗：這台電腦沒有可用的語音。請檢查系統音量、瀏覽器分頁是否被靜音，或換用 Chrome / Edge。');
+          fin(); return;
+        }
+        const v = attempts[i++];
+        const attemptNo = i;
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = v ? v.lang : 'en-US';
+        if (v) u.voice = v;
+        u.rate = parseFloat((state.settings && state.settings.speechRate) || 0.9);
+        if (pitch >= 0.5 && pitch <= 1.5) u.pitch = pitch;
+        let started = false, moved = false, wd = null;
+        const next = () => {
+          if (moved || finished) return;
+          moved = true; clearTimeout(wd);
+          try { synth.cancel(); } catch (e) {}
+          setTimeout(tryNext, 120);
+        };
+        wd = setTimeout(() => { if (!started) next(); }, (v && v.localService === false) ? 3500 : 2500);
+        u.onstart = () => {
+          started = true; clearTimeout(wd);
+          if (attemptNo > 1 && first) setSpeechNote('原本選的聲音（' + first.name + '）無法使用，已自動改用其他聲音。');
+        };
+        u.onend = () => { clearTimeout(wd); fin(); };
+        u.onerror = (ev) => {
+          const err = ev && ev.error;
+          if (moved) return;
+          if (err === 'canceled' || err === 'interrupted') { clearTimeout(wd); fin(); return; }
+          if (err === 'not-allowed') {
+            clearTimeout(wd);
+            setSpeechNote('瀏覽器擋住了自動朗讀，請直接點一下喇叭按鈕。');
+            fin(); return;
+          }
+          next();
+        };
+        try { synth.speak(u); } catch (e) { next(); }
+      };
+      tryNext();
+    }
+
+    function speakSentence(text) {
+      if (!text) return;
+      speakText(text);
     }
 
     // 取出卡片背面的英文例句（「例句：」或「Example:」那一行）
@@ -1151,26 +1233,6 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       if (!card || !card.back) return '';
       const m = String(card.back).match(/^\s*(?:例句|Example)\s*[:：]\s*(.+)$/mi);
       return m ? m[1].trim() : '';
-    }
-
-    // 朗讀「整句」：不做括號過濾，也不只取第一行
-    function speakSentence(text) {
-      if (!text) return;
-      if (!('speechSynthesis' in window)) {
-        console.warn('Speech synthesis not supported in this browser.');
-        return;
-      }
-      try {
-        if (currentAudioObj) { currentAudioObj.pause(); currentAudioObj = null; }
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').trim());
-        utter.lang = 'en-US';
-        utter.rate = parseFloat(state.settings?.speechRate || 0.9);
-        applyVoice(utter);
-        window.speechSynthesis.speak(utter);
-      } catch (err) {
-        console.error('Speech synthesis error:', err);
-      }
     }
 
     // ---------- 語音選擇（每台裝置各自儲存，不進備份、不同步） ----------
@@ -2417,7 +2479,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     // 12b. APP VERSION & UPDATE CHECK
     // ==============================================
     // ⚠️ 發佈新版時：請同步修改此處與 sw.js 內的 APP_VERSION
-    const APP_VERSION = '1.5.1';
+    const APP_VERSION = '1.5.2';
     let updateInfo = { latest: null, available: false, lastChecked: null, error: null };
     let swRegistration = null;
     let isUpdating = false;
@@ -3512,17 +3574,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
       try { if (currentAudioObj) { currentAudioObj.pause(); currentAudioObj = null; } } catch (e) {}
 
-      const speak = () => {
-        if (!('speechSynthesis' in window)) { fin(); return; }
-        try {
-          const u = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').trim());
-          u.lang = 'en-US';
-          u.rate = parseFloat((state.settings && state.settings.speechRate) || 0.9);
-          applyVoice(u);
-          u.onend = fin; u.onerror = fin;
-          window.speechSynthesis.speak(u);
-        } catch (e) { fin(); }
-      };
+      const speak = () => { speakText(text, fin); };
 
       if (rec.target === 'word' && card.audioUrl && String(card.audioUrl).startsWith('http')) {
         try {
