@@ -654,6 +654,18 @@
           </p>
         </div>
 
+        <!-- Repair generic examples -->
+        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-3">
+          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-amber-500">🩹 修復重複的例句</h3>
+          <p class="text-xs text-stone-400 leading-relaxed">
+            舊版批量匯入找不到例句時，會塞入同一句「The word "xxx" is frequently used in modern English.」。按下後會重新上網查真實例句，找不到的就移除假例句。
+          </p>
+          <button id="btnRepairEx" onclick="repairGenericExamples()" class="w-full py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-stone-750 text-white font-medium text-xs transition border border-stone-700 flex items-center justify-center gap-2">
+            <span>🩹</span> 重新查詢並修復例句
+          </button>
+          <p id="repairExStatus" class="text-xs text-stone-400 leading-relaxed hidden"></p>
+        </div>
+
         <!-- Backup & Data -->
         <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-4">
           <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-amber-500">資料備份與搬移</h3>
@@ -1457,6 +1469,99 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       'phrase': '片語/短語 (phr.)'
     };
 
+    // ---------- 例句查找輔助 ----------
+    async function fetchJsonTimeout(url, ms) {
+      const ctrl = ('AbortController' in window) ? new AbortController() : null;
+      const t = setTimeout(() => { try { ctrl && ctrl.abort(); } catch (e) {} }, ms || 6000);
+      try {
+        const r = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+        if (!r.ok) return null;
+        return await r.json();
+      } catch (e) { return null; }
+      finally { clearTimeout(t); }
+    }
+
+    function htmlToText(h) {
+      const d = document.createElement('div');
+      d.innerHTML = String(h || '');
+      return (d.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function escapeRegExp(x) { return String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+    function sentenceHasWord(sent, word) {
+      // 允許常見詞尾變化（s / es / ed / ing / d / ly）
+      const re = new RegExp('\\b' + escapeRegExp(word) + '(s|es|ed|d|ing|ly)?\\b', 'i');
+      return re.test(sent);
+    }
+
+    function goodExample(sent, word) {
+      return sent && sent.length >= 12 && sent.length <= 160 && /[A-Za-z]/.test(sent) && sentenceHasWord(sent, word);
+    }
+
+    function pickExampleFromDict(dictData, word) {
+      try {
+        for (const entry of dictData) {
+          for (const m of (entry.meanings || [])) {
+            for (const d of (m.definitions || [])) {
+              if (d.example && d.example.trim()) return d.example.trim();
+            }
+          }
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    async function fetchWiktionaryExample(word) {
+      const data = await fetchJsonTimeout('https://en.wiktionary.org/api/rest_v1/page/definition/' + encodeURIComponent(word), 6000);
+      if (!data || !data.en) return '';
+      for (const sec of data.en) {
+        for (const d of (sec.definitions || [])) {
+          for (const ex of (d.examples || [])) {
+            const t = htmlToText(ex);
+            if (goodExample(t, word)) return t;
+          }
+        }
+      }
+      return '';
+    }
+
+    async function fetchTatoebaExample(word) {
+      const data = await fetchJsonTimeout('https://tatoeba.org/en/api_v0/search?from=eng&query=' + encodeURIComponent(word) + '&orphans=no&unapproved=no&sort=relevance', 7000);
+      if (!data || !data.results) return '';
+      const list = data.results.map(r => String(r.text || '').trim())
+        .filter(t => goodExample(t, word) && t.length <= 110);
+      if (!list.length) return '';
+      // 挑長度接近 55 字元的句子：不會太短（沒資訊）也不會太長
+      list.sort((a, b) => Math.abs(a.length - 55) - Math.abs(b.length - 55));
+      return list[0];
+    }
+
+    async function fetchExampleFallback(word) {
+      try { const w = await fetchWiktionaryExample(word); if (w) return w; } catch (e) {}
+      try { const t = await fetchTatoebaExample(word); if (t) return t; } catch (e) {}
+      return '';
+    }
+
+    async function translateToZh(text) {
+      try {
+        const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=' + encodeURIComponent(text);
+        const r = await fetchJsonTimeout(url, 7000);
+        if (r && r[0] && r[0][0]) return r[0].map(item => item[0]).join('').trim();
+      } catch (e) {}
+      return '';
+    }
+
+    // 組合卡片背面；沒有例句就不寫例句那兩行
+    function buildBackText(pos, zh, example, zhExample) {
+      let t = `【${pos}】 ${zh}`;
+      if (example) {
+        t += `\n\n例句：${example}`;
+        if (zhExample) t += `\n翻譯：${zhExample}`;
+      }
+      return t;
+    }
+
     /**
      * Look up word automatically:
      * - English Dictionary API (phonetics, audio, POS, example)
@@ -1472,12 +1577,14 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       let definition = '';
       let example = '';
 
+      let dictAll = null;
       // Step 1: Free Dictionary API
       try {
         const dictUrl = `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`;
         const dictResp = await fetch(dictUrl);
         if (dictResp.ok) {
           const dictData = await dictResp.json();
+          dictAll = dictData;
           if (dictData && dictData[0]) {
             const entry = dictData[0];
             phonetic = entry.phonetic || (entry.phonetics && entry.phonetics.find(p => p.text)?.text) || '';
@@ -1531,25 +1638,12 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       }
 
       // Step 3: Example and Sentence Translation
+      // 例句來源（依序嘗試）：Free Dictionary 全部詞條 → Wiktionary → Tatoeba。
+      // 都找不到就留空，不再塞「The word "xxx" is frequently used...」這種固定假句。
       let chineseExample = '';
-      if (!example) {
-        // Generate a context sentence if dictionary didn't provide one
-        example = `The word "${word}" is frequently used in modern English.`;
-        chineseExample = `「${word}」這個單字常出現在現代英語中。`;
-      } else {
-        try {
-          const trExUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(example)}`;
-          const trExResp = await fetch(trExUrl);
-          if (trExResp.ok) {
-            const trExData = await trExResp.json();
-            if (trExData && trExData[0] && trExData[0][0]) {
-              chineseExample = trExData[0].map(item => item[0]).join('').trim();
-            }
-          }
-        } catch (err) {
-          console.warn('Translate example error:', err);
-        }
-      }
+      if (!example && dictAll) example = pickExampleFromDict(dictAll, word);
+      if (!example) example = await fetchExampleFallback(word);
+      if (example) chineseExample = await translateToZh(example);
 
       const posLabel = POS_CHINESE_MAP[primaryPos] || `${primaryPos}`;
 
@@ -1590,7 +1684,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         document.getElementById('cardFrontInput').value = res.word;
 
         // Fill Back (Formatted with POS, Chinese, Example & Translation)
-        const backText = `【${res.partOfSpeech}】 ${res.chineseWord}\n\n例句：${res.example}\n翻譯：${res.chineseExample}`;
+        const backText = buildBackText(res.partOfSpeech, res.chineseWord, res.example, res.chineseExample);
         document.getElementById('cardBackInput').value = backText;
 
         // Fill Audio & Phonetic
@@ -1607,8 +1701,8 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         // Play sound immediately to confirm pronunciation
         playPronunciation(res.word, res.audioUrl);
 
-        statusMsg.innerText = `✅ 解析成功！已自動填寫中文、詞性、例句與發音！`;
-        setTimeout(() => statusBox.classList.add('hidden'), 2500);
+        statusMsg.innerText = res.example ? `✅ 解析成功！已自動填寫中文、詞性、例句與發音！` : `✅ 已填寫中文、詞性與發音。這個單字找不到合適的例句，請自行補上。`;
+        setTimeout(() => statusBox.classList.add('hidden'), res.example ? 2500 : 5000);
 
       } catch (err) {
         alert('解析失敗：' + (err.message || '請檢查網路連線'));
@@ -2331,6 +2425,53 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       }
     }
 
+
+    // ---------- 修復舊卡片裡重複的固定例句 ----------
+    const GENERIC_EX_RE = /例句[:：]\s*The word "[^"\n]*" is frequently used in modern English\.[ \t]*(?:\n翻譯[:：][^\n]*)?/;
+
+    function countGenericExampleCards() {
+      return state.cards.filter(c => GENERIC_EX_RE.test(String(c.back || ''))).length;
+    }
+
+    let repairRunning = false;
+    async function repairGenericExamples() {
+      if (repairRunning) return;
+      const targets = state.cards.filter(c => GENERIC_EX_RE.test(String(c.back || '')));
+      const st = document.getElementById('repairExStatus');
+      if (!targets.length) { st.classList.remove('hidden'); st.innerText = '✅ 沒有發現需要修復的卡片。'; return; }
+      if (!confirm(`找到 ${targets.length} 張卡片使用固定的假例句。\n\n要重新上網查真正的例句嗎？\n・找得到：換成真實例句與翻譯\n・找不到：刪除假例句（不會留空白內容）\n\n需要連網，每張約 1～3 秒。`)) return;
+      repairRunning = true;
+      const btn = document.getElementById('btnRepairEx');
+      btn.disabled = true;
+      st.classList.remove('hidden');
+      let fixed = 0, removed = 0;
+      for (let i = 0; i < targets.length; i++) {
+        const c = targets[i];
+        st.innerText = `處理中 (${i + 1}/${targets.length})：${c.front}…`;
+        const word = String(c.front || '').trim().toLowerCase();
+        let ex = '', zh = '';
+        try {
+          const dd = await fetchJsonTimeout('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word), 6000);
+          if (dd) ex = pickExampleFromDict(dd, word);
+          if (!ex) ex = await fetchExampleFallback(word);
+          if (ex) zh = await translateToZh(ex);
+        } catch (e) {}
+        const cur = state.cards.find(x => x.id === c.id);
+        if (!cur) continue;
+        const rep = ex ? `例句：${ex}` + (zh ? `\n翻譯：${zh}` : '') : '';
+        cur.back = String(cur.back).replace(GENERIC_EX_RE, rep).replace(/\n{3,}/g, '\n\n').trim();
+        cur.updatedAt = Date.now();
+        if (ex) fixed++; else removed++;
+        if ((i + 1) % 5 === 0) saveState();
+      }
+      saveState();
+      repairRunning = false;
+      btn.disabled = false;
+      st.innerText = `✅ 完成：${fixed} 張換成真實例句，${removed} 張找不到例句而移除假例句（可到卡片庫手動補上）。`;
+      if (typeof renderDecksOverview === 'function') renderDecksOverview();
+      if (typeof renderCardManagerList === 'function') { try { renderCardManagerList(); } catch (e) {} }
+    }
+
     async function processBatchAutoImport() {
       const deckName = document.getElementById('importDeckName').value.trim() || '批量智慧單字庫';
       const text = document.getElementById('importWordList').value.trim();
@@ -2364,7 +2505,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
 
         try {
           const res = await lookupWordAuto(w);
-          const backText = `【${res.partOfSpeech}】 ${res.chineseWord}\n\n例句：${res.example}\n翻譯：${res.chineseExample}`;
+          const backText = buildBackText(res.partOfSpeech, res.chineseWord, res.example, res.chineseExample);
           
           newCards.push({
             id: 'card_' + Date.now() + '_' + i,
@@ -2567,7 +2708,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     // 12b. APP VERSION & UPDATE CHECK
     // ==============================================
     // ⚠️ 發佈新版時：請同步修改此處與 sw.js 內的 APP_VERSION
-    const APP_VERSION = '1.5.3';
+    const APP_VERSION = '1.5.4';
     let updateInfo = { latest: null, available: false, lastChecked: null, error: null };
     let swRegistration = null;
     let isUpdating = false;
