@@ -1,4 +1,6 @@
-const CACHE_NAME = 'memoria-anki-pwa-v1';
+// ⚠️ 發佈新版時：請同步修改此處與 index.html 內的 APP_VERSION
+const APP_VERSION = '1.1.0';
+const CACHE_NAME = 'memoria-anki-pwa-v' + APP_VERSION;
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -13,7 +15,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       console.log('[ServiceWorker] Pre-caching offline assets');
-      return cache.addAll(ASSETS_TO_CACHE);
+      return cache.addAll(ASSETS_TO_CACHE.map((u) => new Request(u, { cache: 'reload' })));
     }).then(() => self.skipWaiting())
   );
 });
@@ -71,4 +73,13 @@ self.addEventListener('fetch', (event) => {
       });
     })
   );
+});
+
+// Messages from page: skip waiting / report version
+self.addEventListener('message', (event) => {
+  if (!event.data) return;
+  if (event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data.type === 'GET_VERSION' && event.source) {
+    event.source.postMessage({ type: 'VERSION', version: APP_VERSION });
+  }
 });

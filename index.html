@@ -520,6 +520,28 @@
           </div>
         </div>
 
+        <!-- About & Update -->
+        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-3">
+          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-amber-500">ℹ️ 關於與版本更新</h3>
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm font-semibold text-white">目前版本</p>
+              <p class="text-xs text-stone-400">最後檢查：<span id="updateLastChecked">尚未檢查</span></p>
+            </div>
+            <span id="appVersionLabel" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-stone-950 border border-stone-800 text-amber-400">v--</span>
+          </div>
+          <p id="updateStatus" class="text-xs text-stone-400 leading-relaxed hidden"></p>
+          <div class="flex gap-2">
+            <button id="btnCheckUpdate" onclick="checkForUpdate(true)" class="flex-1 py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-stone-750 text-white font-medium text-xs transition border border-stone-700 flex items-center justify-center gap-2">
+              <span id="updateIcon">🔄</span> <span id="updateBtnText">檢查更新</span>
+            </button>
+            <button id="btnApplyUpdate" onclick="applyUpdate()" class="hidden flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs transition flex items-center justify-center gap-2">
+              <span>⬇️</span> 立即更新
+            </button>
+          </div>
+          <p class="text-[10px] text-stone-500">更新只會重新載入程式檔案，不會影響您的牌組與學習紀錄。</p>
+        </div>
+
         <!-- Backup & Data -->
         <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-4">
           <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-amber-500">資料備份與搬移</h3>
@@ -577,7 +599,8 @@
         <span class="text-[10px] font-medium">數據</span>
       </button>
 
-      <button onclick="navigate('settings')" id="tabSettings" class="flex flex-col items-center gap-1 text-stone-400 hover:text-stone-200 transition">
+      <button onclick="navigate('settings')" id="tabSettings" class="relative flex flex-col items-center gap-1 text-stone-400 hover:text-stone-200 transition">
+        <span id="updateDot" class="hidden absolute -top-0.5 right-0 w-2 h-2 rounded-full bg-red-500"></span>
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
         <span class="text-[10px] font-medium">設定</span>
       </button>
@@ -1941,6 +1964,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       const rateEl = document.getElementById('settingSpeechRate');
       if (autoEl) autoEl.checked = !!state.settings?.autoPronounce;
       if (rateEl && state.settings?.speechRate) rateEl.value = String(state.settings.speechRate);
+      renderUpdateUI();
     }
 
     function toggleAutoPronounce(checked) {
@@ -2006,6 +2030,110 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       }
     }
 
+
+    // ==============================================
+    // 12b. APP VERSION & UPDATE CHECK
+    // ==============================================
+    // ⚠️ 發佈新版時：請同步修改此處與 sw.js 內的 APP_VERSION
+    const APP_VERSION = '1.1.0';
+    let updateInfo = { latest: null, available: false, lastChecked: null, error: null };
+    let swRegistration = null;
+    let isUpdating = false;
+
+    function compareVersions(a, b) {
+      const pa = String(a).split('.').map(n => parseInt(n, 10) || 0);
+      const pb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const d = (pa[i] || 0) - (pb[i] || 0);
+        if (d !== 0) return d > 0 ? 1 : -1;
+      }
+      return 0;
+    }
+
+    function renderUpdateUI(statusMsg, statusClass) {
+      const set = (id, fn) => { const el = document.getElementById(id); if (el) fn(el); };
+      set('appVersionLabel', el => el.textContent = 'v' + APP_VERSION);
+      set('updateLastChecked', el => el.textContent = updateInfo.lastChecked
+        ? updateInfo.lastChecked.toLocaleString('zh-TW', { hour12: false }) : '尚未檢查');
+      set('btnApplyUpdate', el => el.classList.toggle('hidden', !updateInfo.available));
+      set('updateDot', el => el.classList.toggle('hidden', !updateInfo.available));
+      set('updateStatus', el => {
+        let msg = statusMsg, cls = statusClass || 'text-stone-400';
+        if (!msg && updateInfo.available) { msg = '🎉 發現新版本 v' + updateInfo.latest + '，點擊「立即更新」即可升級。'; cls = 'text-amber-400'; }
+        el.textContent = msg || '';
+        el.className = 'text-xs leading-relaxed ' + cls + (msg ? '' : ' hidden');
+      });
+    }
+
+    async function checkForUpdate(manual) {
+      const btn = document.getElementById('btnCheckUpdate');
+      const btnText = document.getElementById('updateBtnText');
+      if (manual && btn) { btn.disabled = true; btn.classList.add('opacity-60'); if (btnText) btnText.textContent = '檢查中…'; }
+      try {
+        if (!navigator.onLine) throw new Error('offline');
+        // 以 no-store 直接向伺服器取得最新的 sw.js，從中解析最新版本號
+        const res = await fetch('./sw.js?_=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        const m = text.match(/APP_VERSION\s*=\s*['"]([\d.]+)['"]/);
+        if (!m) throw new Error('version not found');
+        updateInfo.latest = m[1];
+        updateInfo.available = compareVersions(m[1], APP_VERSION) > 0;
+        updateInfo.error = null;
+        updateInfo.lastChecked = new Date();
+        // 同時請瀏覽器檢查 Service Worker 是否有變動
+        if (swRegistration) swRegistration.update().catch(() => {});
+        renderUpdateUI(
+          updateInfo.available ? null : (manual ? '✅ 已是最新版本 (v' + APP_VERSION + ')' : ''),
+          'text-emerald-400'
+        );
+      } catch (err) {
+        updateInfo.error = err;
+        if (manual) {
+          renderUpdateUI(
+            navigator.onLine ? '⚠️ 檢查失敗，請稍後再試。' : '📴 目前離線，無法檢查更新。',
+            'text-red-400'
+          );
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.classList.remove('opacity-60'); }
+        if (btnText) btnText.textContent = '檢查更新';
+      }
+    }
+
+    async function applyUpdate() {
+      if (isUpdating) return;
+      isUpdating = true;
+      const btn = document.getElementById('btnApplyUpdate');
+      if (btn) { btn.disabled = true; btn.classList.add('opacity-60'); }
+      renderUpdateUI('正在下載新版本…', 'text-amber-400');
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = swRegistration || await navigator.serviceWorker.getRegistration();
+          if (reg) {
+            // 新 SW 啟用（controllerchange）後再重新載入，確保取得新檔案
+            navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
+            await reg.update();
+            if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            // 保底：若 3 秒內沒有切換，清除快取後強制重新載入
+            setTimeout(async () => {
+              if ('caches' in window) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map(k => caches.delete(k)));
+              }
+              location.reload();
+            }, 3000);
+            return;
+          }
+        }
+        location.reload();
+      } catch (e) {
+        isUpdating = false;
+        if (btn) { btn.disabled = false; btn.classList.remove('opacity-60'); }
+        renderUpdateUI('⚠️ 更新失敗，請重新整理頁面後再試。', 'text-red-400');
+      }
+    }
+
     // ==============================================
     // 13. PWA SERVICE WORKER & INSTALL LOGIC
     // ==============================================
@@ -2014,6 +2142,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then((reg) => {
+          swRegistration = reg;
           console.log('[PWA] Service Worker registered', reg.scope);
         }).catch((err) => {
           console.warn('[PWA] Service Worker registration failed', err);
@@ -2083,6 +2212,11 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     // Initialize App
     document.addEventListener('DOMContentLoaded', () => {
       renderDecksOverview();
+      renderUpdateUI();
+      setTimeout(() => checkForUpdate(false), 2000); // 啟動後靜默檢查一次
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForUpdate(false);
+      });
     });
   </script>
 </body>
