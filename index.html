@@ -282,6 +282,7 @@
                   </svg>
                   <span id="btnStudyPronounceBackLabel" class="text-lg font-bold">朗讀例句</span>
                 </button>
+                <div id="recSlotStudy" class="mt-3"></div>
               </div>
 
             </div>
@@ -325,6 +326,81 @@
               </div>
             </div>
 
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- VIEW 2b: QUIZ (中翻英測驗) 全螢幕 -->
+      <!-- ============================================== -->
+      <section id="viewQuiz" class="hidden fixed inset-0 z-[60] bg-stone-950 flex flex-col" style="height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);">
+        <div class="mx-auto w-full max-w-xl h-full flex flex-col px-4 sm:px-6 min-h-0">
+
+          <div class="shrink-0 flex items-center justify-between py-3">
+            <button onclick="exitQuiz()" class="text-sm text-stone-400 hover:text-white flex items-center gap-1 py-1 pr-3">✕ 結束</button>
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="quizDeckName" class="text-xs font-semibold text-stone-300 max-w-[150px] truncate"></span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-stone-900 border border-stone-800 text-amber-400 font-bold whitespace-nowrap">
+                <span id="quizCurrentIdx">1</span> / <span id="quizTotalCount">10</span>
+              </span>
+            </div>
+          </div>
+          <div class="shrink-0 w-full bg-stone-900 h-1.5 rounded-full overflow-hidden">
+            <div id="quizProgressBar" class="bg-gradient-to-r from-amber-500 to-emerald-400 h-full transition-all duration-300" style="width:0%"></div>
+          </div>
+
+          <div id="quizScroll" class="flex-1 min-h-0 overflow-y-auto py-4" style="-webkit-overflow-scrolling:touch;">
+            <div id="quizQuestionArea" class="space-y-4">
+              <div class="w-full rounded-3xl bg-stone-900 border border-stone-800 shadow-2xl p-5 sm:p-7 select-none">
+                <div class="flex justify-between items-center text-[11px] font-mono">
+                  <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">📝 中翻英</span>
+                  <span id="quizPosPill" class="text-stone-400"></span>
+                </div>
+                <p class="text-xs text-stone-500 mt-5 text-center">這個中文的英文是？</p>
+                <p id="quizPrompt" class="text-2xl sm:text-3xl font-bold text-white text-center leading-snug mt-2 mb-2 break-words whitespace-pre-line"></p>
+              </div>
+
+              <div id="quizTypeArea" class="space-y-3">
+                <input id="quizInput" type="text" inputmode="text" enterkeyhint="done" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"
+                  placeholder="輸入英文單字…"
+                  class="w-full bg-stone-900 border-2 border-stone-700 focus:border-amber-500 rounded-2xl px-4 py-4 text-xl font-serif text-white text-center placeholder-stone-600 focus:outline-none select-text"
+                  style="user-select:text;-webkit-user-select:text;">
+                <p id="quizHintText" class="hidden text-center text-lg font-mono tracking-[0.25em] text-amber-300"></p>
+                <button id="btnQuizCheck" onclick="checkQuizTyping()" class="w-full py-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-base shadow-lg shadow-amber-500/20 active:scale-[0.98] transition">檢查答案</button>
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="btnQuizHint" onclick="showQuizHint()" class="py-3 rounded-xl bg-stone-900 border border-stone-800 text-stone-300 text-sm active:scale-95 transition">💡 提示首字母</button>
+                  <button id="btnQuizSkip1" onclick="skipQuiz()" class="py-3 rounded-xl bg-stone-900 border border-stone-800 text-stone-400 text-sm active:scale-95 transition">我不知道</button>
+                </div>
+              </div>
+
+              <div id="quizChoiceArea" class="hidden space-y-2.5">
+                <div id="quizOptions" class="space-y-2.5"></div>
+                <button id="btnQuizSkip2" onclick="skipQuiz()" class="w-full py-3 rounded-xl bg-stone-900 border border-stone-800 text-stone-400 text-sm active:scale-95 transition">我不知道</button>
+              </div>
+
+              <div id="quizFeedback" class="hidden rounded-2xl border p-4 space-y-3">
+                <p id="quizBanner" class="text-lg font-bold"></p>
+                <p id="quizYourAnswer" class="hidden text-sm text-stone-400"></p>
+                <div class="rounded-xl bg-stone-950/60 border border-stone-800 p-3">
+                  <div class="flex items-center gap-2.5 flex-wrap">
+                    <span id="quizCorrectWord" class="text-2xl font-serif text-white font-medium break-words"></span>
+                    <button onclick="quizPlayWord()" class="p-2.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 active:scale-95 transition" title="播放發音">
+                      <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                    </button>
+                  </div>
+                  <p id="quizCorrectPhonetic" class="text-sm font-mono text-amber-400/80 mt-1"></p>
+                  <div id="quizExample" class="mt-2 text-sm text-stone-300 space-y-1 leading-relaxed"></div>
+                </div>
+                <p id="quizFamiliar" class="text-xs text-stone-400"></p>
+                <div id="recSlotQuiz"></div>
+              </div>
+            </div>
+
+            <div id="quizResultArea" class="hidden space-y-4"></div>
+          </div>
+
+          <div id="quizNextBar" class="hidden shrink-0 pt-2 border-t border-stone-800/70 bg-stone-950" style="padding-bottom:calc(env(safe-area-inset-bottom) + 12px);">
+            <button id="btnQuizNext" onclick="nextQuizQuestion()" class="w-full py-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-base shadow-lg shadow-amber-500/20 active:scale-[0.98] transition">下一題 →</button>
           </div>
         </div>
       </section>
@@ -415,6 +491,12 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Quiz Stats -->
+        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-3">
+          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-stone-400">📝 中翻英測驗成績</h3>
+          <div id="statQuizBox" class="space-y-3"></div>
         </div>
 
         <!-- SRS Retention Tip -->
@@ -733,6 +815,52 @@
       <div class="flex gap-2 pt-2 border-t border-stone-800">
         <button onclick="closeModal('cardModal')" class="flex-1 py-2.5 rounded-xl bg-stone-800 text-stone-300 font-medium text-xs hover:bg-stone-750 transition">取消</button>
         <button onclick="saveCard()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition shadow-sm">儲存卡片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Quiz Setup -->
+  <div id="quizSetupModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-stone-900 border border-stone-800 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">📝 中翻英測驗</h3>
+        <button onclick="closeModal('quizSetupModal')" class="text-stone-500 hover:text-stone-300 text-sm p-1">✕</button>
+      </div>
+      <p class="text-xs text-stone-400">牌組：<span id="quizSetupDeck" class="text-stone-200 font-semibold"></span><span id="quizSetupInfo" class="ml-1"></span></p>
+
+      <div>
+        <p class="text-xs text-stone-400 mb-1.5">作答方式</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-qk="mode" data-qv="type" onclick="setQuizOpt('mode','type')" class="py-2.5 rounded-xl border text-sm font-semibold transition">⌨️ 拼字輸入</button>
+          <button data-qk="mode" data-qv="choice" onclick="setQuizOpt('mode','choice')" class="py-2.5 rounded-xl border text-sm font-semibold transition">🔘 四選一</button>
+        </div>
+        <p id="quizModeNote" class="text-[11px] text-stone-500 mt-1.5">拼字輸入比較難，但記得最牢。</p>
+      </div>
+
+      <div>
+        <p class="text-xs text-stone-400 mb-1.5">題數</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-qk="count" data-qv="10" onclick="setQuizOpt('count','10')" class="py-2.5 rounded-xl border text-sm font-semibold transition">10 題</button>
+          <button data-qk="count" data-qv="20" onclick="setQuizOpt('count','20')" class="py-2.5 rounded-xl border text-sm font-semibold transition">20 題</button>
+          <button data-qk="count" data-qv="all" onclick="setQuizOpt('count','all')" class="py-2.5 rounded-xl border text-sm font-semibold transition">全部</button>
+        </div>
+      </div>
+
+      <div>
+        <p class="text-xs text-stone-400 mb-1.5">範圍</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-qk="scope" data-qv="all" onclick="setQuizOpt('scope','all')" class="py-2.5 rounded-xl border text-sm font-semibold transition">全部單字</button>
+          <button data-qk="scope" data-qv="weak" onclick="setQuizOpt('scope','weak')" class="py-2.5 rounded-xl border text-sm font-semibold transition">只考還不熟的</button>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-stone-950 border border-stone-800 p-3 text-[11px] text-stone-400 leading-relaxed">
+        答對會記為「良好」，用了提示記為「困難」；答錯或跳過記為「重來」，熟悉度會下降，並排進待複習。
+      </div>
+
+      <div class="flex gap-2 pt-1 border-t border-stone-800">
+        <button onclick="closeModal('quizSetupModal')" class="flex-1 py-3 rounded-xl bg-stone-800 text-stone-300 font-medium text-sm">取消</button>
+        <button onclick="startQuizFromSetup()" class="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-sm">開始測驗</button>
       </div>
     </div>
   </div>
@@ -1356,7 +1484,9 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     function navigate(viewName) {
       currentView = viewName;
       
-      const views = ['viewDecks', 'viewStudy', 'viewCards', 'viewStats', 'viewSettings'];
+      const views = ['viewDecks', 'viewStudy', 'viewQuiz', 'viewCards', 'viewStats', 'viewSettings'];
+      if (typeof resetRecording === 'function') resetRecording(); // 換頁一律丟棄錄音並釋放麥克風
+      if (viewName !== 'quiz' && viewName !== 'study' && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
       views.forEach(v => {
         const el = document.getElementById(v);
         if (el) el.classList.add('hidden');
@@ -1375,6 +1505,8 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         document.getElementById('viewDecks').classList.remove('hidden');
         document.getElementById('tabDecks').classList.add('text-amber-400');
         renderDecksOverview();
+      } else if (viewName === 'quiz') {
+        document.getElementById('viewQuiz').classList.remove('hidden');
       } else if (viewName === 'study') {
         document.getElementById('viewStudy').classList.remove('hidden');
       } else if (viewName === 'cards') {
@@ -1419,7 +1551,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         state.decks.forEach(deck => {
           const deckCards = state.cards.filter(c => c.deckId === deck.id);
           const dueCards = deckCards.filter(c => (!c.repetitions || c.repetitions === 0 || c.nextReview <= now));
-          const newCards = deckCards.filter(c => (!c.repetitions || c.repetitions === 0));
+          const newCards = deckCards.filter(c => (!c.repetitions && !c.lastReviewed));
 
           totalDue += dueCards.length;
           totalNew += newCards.length;
@@ -1442,7 +1574,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
               </div>
             </div>
 
-            <div class="mt-4 pt-3 border-t border-stone-800/80 flex items-center justify-between">
+            <div class="mt-4 pt-3 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-y-2.5 gap-x-2">
               <div class="flex items-center space-x-3 text-xs font-mono">
                 <span class="flex items-center gap-1 text-red-400" title="今日待複習">
                   <span class="w-2 h-2 rounded-full bg-red-400 inline-block"></span>
@@ -1455,6 +1587,8 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
                 <span class="text-stone-500 text-[11px]">總計 ${deckCards.length} 張</span>
               </div>
 
+              <div class="flex items-center gap-2">
+              <button onclick="openQuizSetup('${deck.id}')" title="中翻英測驗" class="text-xs px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1 bg-stone-800 hover:bg-stone-700 text-amber-300 border border-amber-500/30">📝 測驗</button>
               <button onclick="startStudy('${deck.id}')" class="text-xs px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1 ${
                 dueCards.length > 0 
                   ? 'bg-amber-500 hover:bg-amber-600 text-stone-950 shadow-sm shadow-amber-500/20' 
@@ -1462,6 +1596,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
               }">
                 ${dueCards.length > 0 ? '▶ 開始學習' : '瀏覽學習'}
               </button>
+              </div>
             </div>
           `;
           container.appendChild(cardEl);
@@ -1520,6 +1655,8 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
 
       const card = studyQueue[currentStudyIndex];
       isFlipped = false;
+      resetRecording();
+      rec.target = 'word';
 
       // Update progress
       document.getElementById('studyCurrentIdx').innerText = currentStudyIndex + 1;
@@ -1763,7 +1900,9 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
           <div class="space-y-1 flex-1 pr-3">
             <div class="flex items-center gap-2">
               <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-stone-800 text-stone-300">${escapeHtml(deck.name)}</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded ${familiarityOf(c).cls}">${familiarityOf(c).label}</span>
               <span class="text-[10px] font-mono text-stone-500">間隔: ${c.interval || 1}天</span>
+              ${((c.quizRight || 0) + (c.quizWrong || 0)) > 0 ? `<span class="text-[10px] font-mono text-stone-500" title="測驗答對 / 答錯">📝 ✓${c.quizRight || 0} ✗${c.quizWrong || 0}</span>` : ''}
             </div>
             <div class="flex items-center gap-2">
               <p class="text-sm font-semibold text-white">${escapeHtml(c.front)}</p>
@@ -1790,7 +1929,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       let newCount = 0;
 
       state.cards.forEach(c => {
-        if (!c.repetitions || c.repetitions === 0) {
+        if (!c.repetitions && !c.lastReviewed) {
           newCount++;
         } else if (c.interval >= 21) {
           mature++;
@@ -1800,6 +1939,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       });
 
       document.getElementById('statTotalReviews').innerText = state.stats?.totalReviews || 0;
+      renderQuizStats();
       document.getElementById('statStreakDays').innerHTML = `${state.stats?.streak || 1} <span class="text-xs text-stone-400">天</span>`;
 
       document.getElementById('statMatureCount').innerText = `${mature} 張 (${total > 0 ? Math.round(mature / total * 100) : 0}%)`;
@@ -2266,7 +2406,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     // 12b. APP VERSION & UPDATE CHECK
     // ==============================================
     // ⚠️ 發佈新版時：請同步修改此處與 sw.js 內的 APP_VERSION
-    const APP_VERSION = '1.4.0';
+    const APP_VERSION = '1.5.0';
     let updateInfo = { latest: null, available: false, lastChecked: null, error: null };
     let swRegistration = null;
     let isUpdating = false;
@@ -2619,18 +2759,18 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     function scheduleAutoSync() {
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => {
-        if (currentView === 'study') { scheduleAutoSync(); return; } // 複習中先不同步，避免打斷
+        if (currentView === 'study' || currentView === 'quiz') { scheduleAutoSync(); return; } // 複習中先不同步，避免打斷
         syncNow(false);
       }, 8000);
     }
 
     function initAutoSync() {
-      if (isSyncLinked()) setTimeout(() => { if (currentView !== 'study') syncNow(false); }, 3000);
+      if (isSyncLinked()) setTimeout(() => { if (currentView !== 'study' && currentView !== 'quiz') syncNow(false); }, 3000);
       document.addEventListener('visibilitychange', () => {
         if (!isSyncLinked()) return;
         if (document.visibilityState === 'hidden' && syncDirty) {
           syncNow(false); // 離開畫面前盡快把變更送出
-        } else if (document.visibilityState === 'visible' && currentView !== 'study' && Date.now() - lastSyncAttempt > 30000) {
+        } else if (document.visibilityState === 'visible' && currentView !== 'study' && currentView !== 'quiz' && Date.now() - lastSyncAttempt > 30000) {
           syncNow(false); // 回到前景時拉取另一台裝置的更新
         }
       });
@@ -2696,6 +2836,761 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       }
     });
 
+   // ==============================================
+    // 11. 中翻英測驗 (Quiz) —— 答錯會記入熟悉度
+    // ==============================================
+    const QUIZ_PREF_KEY = 'memoria_quiz_pref_v1'; // 只存本機，不同步
+    const QUIZ_DEFAULT_PREF = { mode: 'type', count: '10', scope: 'all' };
+    let quizPref = (function () {
+      try { return Object.assign({}, QUIZ_DEFAULT_PREF, JSON.parse(localStorage.getItem(QUIZ_PREF_KEY) || '{}')); }
+      catch (e) { return Object.assign({}, QUIZ_DEFAULT_PREF); }
+    })();
+    let quizSetupDeckId = null;
+    let quiz = null;
+
+    function shuffleArr(a) {
+      const r = a.slice();
+      for (let i = r.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = r[i]; r[i] = r[j]; r[j] = t;
+      }
+      return r;
+    }
+
+    // 取出卡片背面的「詞性」與「中文解釋」（不含例句，以免洩漏答案）
+    function getQuizMeaning(card) {
+      const first = String(card.back || '').split('\n\n')[0].trim();
+      const m = first.match(/^【([^】]*)】\s*([\s\S]*)$/);
+      const pos = m ? m[1].trim() : '';
+      let zh = (m ? m[2] : first).trim();
+      zh = zh.split('\n').filter(l => !/^\s*(例句|翻譯|Example)\s*[:：]/i.test(l)).join('\n').trim();
+      return { pos, zh };
+    }
+
+    // 能出成中翻英的卡片：正面是英文單字/片語，背面有中文解釋
+    function isQuizable(card) {
+      if (!card) return false;
+      const f = String(card.front || '').trim();
+      if (!f || f.length > 40 || !/^[A-Za-z][A-Za-z0-9 '’\-\.\/]*$/.test(f)) return false;
+      const zh = getQuizMeaning(card).zh;
+      return /[\u4e00-\u9fff]/.test(zh) && !/^(例句|Example)/i.test(zh);
+    }
+
+    function quizNorm(s) {
+      return String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function quizAccepted(card) {
+      const f = String(card.front || '');
+      const set = new Set([quizNorm(f)]);
+      if (f.indexOf('/') >= 0) f.split('/').forEach(p => { const n = quizNorm(p); if (n) set.add(n); });
+      return set;
+    }
+
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      if (!m) return n;
+      if (!n) return m;
+      let prev = Array.from({ length: n + 1 }, (_, j) => j);
+      for (let i = 1; i <= m; i++) {
+        const cur = [i];
+        for (let j = 1; j <= n; j++) {
+          cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        prev = cur;
+      }
+      return prev[n];
+    }
+
+    // 「還不熟」：尚未精通（間隔 < 21 天）或最近一次測驗答錯
+    function isWeakCard(c) {
+      return !(c.repetitions > 0 && c.interval >= 21) || c.quizLast === 'wrong';
+    }
+
+    // 熟悉度標籤（卡片庫、測驗回饋共用）
+    function familiarityOf(c) {
+      if (!c.lastReviewed && !c.repetitions) return { label: '新', cls: 'bg-stone-800 text-stone-300' };
+      if (c.quizLast === 'wrong' && c.quizAt && c.quizAt >= (c.lastReviewed || 0)) return { label: '剛答錯', cls: 'bg-red-500/20 text-red-300' };
+      if (c.repetitions > 0 && c.interval >= 21) return { label: '熟練', cls: 'bg-emerald-500/20 text-emerald-300' };
+      return { label: '學習中', cls: 'bg-amber-500/20 text-amber-300' };
+    }
+
+    // ---------- 測驗設定視窗 ----------
+    function quizPoolFor(deckId) {
+      return state.cards.filter(c => c.deckId === deckId && isQuizable(c));
+    }
+
+    function quizDistinctCount() {
+      const s = new Set();
+      state.cards.forEach(c => { if (isQuizable(c)) s.add(quizNorm(c.front)); });
+      return s.size;
+    }
+
+    function openQuizSetup(deckId) {
+      const deck = state.decks.find(d => d.id === deckId);
+      if (!deck) return;
+      if (!quizPoolFor(deckId).length) {
+        alert('「' + deck.name + '」裡沒有可以測驗的卡片。\n\n中翻英測驗需要：卡片正面是英文單字、背面有中文解釋。');
+        return;
+      }
+      quizSetupDeckId = deckId;
+      document.getElementById('quizSetupDeck').innerText = deck.name;
+      renderQuizSetup();
+      openModal('quizSetupModal');
+    }
+
+    function renderQuizSetup() {
+      const pool = quizPoolFor(quizSetupDeckId);
+      const weak = pool.filter(isWeakCard);
+      const choiceOk = quizDistinctCount() >= 4;
+      if (!choiceOk && quizPref.mode === 'choice') quizPref.mode = 'type';
+      document.querySelectorAll('#quizSetupModal [data-qk]').forEach(btn => {
+        const k = btn.getAttribute('data-qk'), v = btn.getAttribute('data-qv');
+        const on = quizPref[k] === v;
+        const disabled = (k === 'mode' && v === 'choice' && !choiceOk);
+        btn.disabled = disabled;
+        btn.className = 'py-2.5 rounded-xl border text-sm font-semibold transition ' +
+          (disabled ? 'bg-stone-950 border-stone-800 text-stone-600 cursor-not-allowed'
+            : on ? 'bg-amber-500 border-amber-500 text-stone-950'
+              : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-600');
+      });
+      document.getElementById('quizSetupInfo').innerText = `· 可測驗 ${pool.length} 題，還不熟 ${weak.length} 題`;
+      document.getElementById('quizModeNote').innerText = !choiceOk
+        ? '四選一需要全部牌組合計至少 4 個不同的英文單字才能使用。'
+        : (quizPref.mode === 'type' ? '拼字輸入比較難，但記得最牢。' : '四選一比較輕鬆，適合通勤時快速複習。');
+    }
+
+    function setQuizOpt(key, val) {
+      quizPref[key] = val;
+      try { localStorage.setItem(QUIZ_PREF_KEY, JSON.stringify(quizPref)); } catch (e) {}
+      renderQuizSetup();
+    }
+
+    function startQuizFromSetup() {
+      const pool = quizPoolFor(quizSetupDeckId);
+      const list = quizPref.scope === 'weak' ? pool.filter(isWeakCard) : pool;
+      if (!list.length) {
+        alert('這個牌組目前沒有「還不熟」的單字 🎉\n可以改選「全部單字」再測驗。');
+        return;
+      }
+      const n = quizPref.count === 'all' ? Infinity : parseInt(quizPref.count, 10) || 10;
+      const ids = shuffleArr(list).slice(0, n).map(c => c.id);
+      closeModal('quizSetupModal');
+      startQuiz(ids, quizSetupDeckId, quizPref.mode);
+    }
+
+    // ---------- 測驗流程 ----------
+    function startQuiz(ids, deckId, mode) {
+      const deck = state.decks.find(d => d.id === deckId);
+      quiz = { deckId, deckName: deck ? deck.name : '', mode, ids, idx: 0, results: [], answered: false, hintUsed: false, curId: null, options: [] };
+      document.getElementById('quizDeckName').innerText = quiz.deckName;
+      navigate('quiz');
+      loadQuizQuestion();
+    }
+
+    function quizCurrentCard() {
+      return quiz ? state.cards.find(c => c.id === quiz.curId) : null;
+    }
+
+    function buildQuizOptions(card) {
+      const meaning = getQuizMeaning(card);
+      const seen = new Set([quizNorm(card.front)]);
+      const others = shuffleArr(state.cards.filter(c => c.id !== card.id && isQuizable(c)));
+      // 同詞性優先，其餘隨機
+      others.sort((a, b) => (getQuizMeaning(a).pos === meaning.pos ? 0 : 1) - (getQuizMeaning(b).pos === meaning.pos ? 0 : 1));
+      const wrong = [];
+      for (const c of others) {
+        const n = quizNorm(c.front);
+        if (seen.has(n)) continue;
+        seen.add(n);
+        wrong.push({ text: c.front.trim(), correct: false });
+        if (wrong.length >= 3) break;
+      }
+      return shuffleArr([{ text: card.front.trim(), correct: true }].concat(wrong));
+    }
+
+    function loadQuizQuestion() {
+      if (!quiz) return;
+      if (quiz.idx >= quiz.ids.length) { showQuizResult(); return; }
+      resetRecording();
+      const card = state.cards.find(c => c.id === quiz.ids[quiz.idx]);
+      if (!card) { quiz.idx++; loadQuizQuestion(); return; } // 卡片在途中被刪除（例如同步）
+      quiz.curId = card.id;
+      quiz.answered = false;
+      quiz.hintUsed = false;
+
+      document.getElementById('quizCurrentIdx').innerText = quiz.idx + 1;
+      document.getElementById('quizTotalCount').innerText = quiz.ids.length;
+      document.getElementById('quizProgressBar').style.width = Math.round(quiz.idx / quiz.ids.length * 100) + '%';
+
+      const m = getQuizMeaning(card);
+      document.getElementById('quizPosPill').innerText = m.pos;
+      document.getElementById('quizPrompt').innerText = m.zh;
+
+      document.getElementById('quizQuestionArea').classList.remove('hidden');
+      document.getElementById('quizResultArea').classList.add('hidden');
+      document.getElementById('quizFeedback').classList.add('hidden');
+      document.getElementById('quizNextBar').classList.add('hidden');
+
+      const typeArea = document.getElementById('quizTypeArea');
+      const choiceArea = document.getElementById('quizChoiceArea');
+      if (quiz.mode === 'choice') {
+        typeArea.classList.add('hidden');
+        choiceArea.classList.remove('hidden');
+        quiz.options = buildQuizOptions(card);
+        const box = document.getElementById('quizOptions');
+        box.innerHTML = '';
+        quiz.options.forEach((o, i) => {
+          const b = document.createElement('button');
+          b.id = 'quizOpt' + i;
+          b.className = 'w-full flex items-center gap-3 text-left px-4 py-4 rounded-2xl bg-stone-900 border-2 border-stone-800 hover:border-amber-500/60 active:scale-[0.98] transition';
+          b.innerHTML = `<span class="w-6 h-6 shrink-0 rounded-full bg-stone-800 text-stone-400 text-xs font-mono flex items-center justify-center">${i + 1}</span><span class="text-lg font-serif text-white break-words">${escapeHtml(o.text)}</span>`;
+          b.onclick = () => answerQuizChoice(i);
+          box.appendChild(b);
+        });
+        document.getElementById('btnQuizSkip2').disabled = false;
+      } else {
+        choiceArea.classList.add('hidden');
+        typeArea.classList.remove('hidden');
+        const inp = document.getElementById('quizInput');
+        inp.value = '';
+        inp.disabled = false;
+        inp.classList.remove('border-emerald-500', 'border-red-500');
+        inp.classList.add('border-stone-700');
+        document.getElementById('quizHintText').classList.add('hidden');
+        ['btnQuizCheck', 'btnQuizHint', 'btnQuizSkip1'].forEach(id => { document.getElementById(id).disabled = false; });
+        setTimeout(() => { try { inp.focus(); } catch (e) {} }, 150);
+      }
+      const sc = document.getElementById('quizScroll');
+      if (sc) sc.scrollTop = 0;
+    }
+
+    function showQuizHint() {
+      const card = quizCurrentCard();
+      if (!card || quiz.answered) return;
+      quiz.hintUsed = true;
+      const f = card.front.trim();
+      const pattern = Array.from(f).map((ch, i) => i === 0 ? ch : (/[A-Za-z0-9]/.test(ch) ? '_' : ch)).join('');
+      const el = document.getElementById('quizHintText');
+      el.innerText = pattern + `  (${f.replace(/[^A-Za-z0-9]/g, '').length} 個字母)`;
+      el.classList.remove('hidden');
+      document.getElementById('quizInput').focus();
+    }
+
+    function checkQuizTyping() {
+      if (!quiz || quiz.answered) return;
+      const inp = document.getElementById('quizInput');
+      if (!inp.value.trim()) { inp.focus(); return; }
+      resolveQuiz({ text: inp.value.trim(), skipped: false });
+    }
+
+    function answerQuizChoice(i) {
+      if (!quiz || quiz.answered) return;
+      const o = quiz.options[i];
+      if (!o) return;
+      resolveQuiz({ text: o.text, skipped: false, choiceIdx: i });
+    }
+
+    function skipQuiz() {
+      if (!quiz || quiz.answered) return;
+      resolveQuiz({ text: '', skipped: true });
+    }
+
+    // 判分 → 寫入熟悉度（SM-2）→ 顯示回饋
+    function resolveQuiz(ans) {
+      const card = quizCurrentCard();
+      if (!card || quiz.answered) return;
+      quiz.answered = true;
+
+      const correct = !ans.skipped && quizAccepted(card).has(quizNorm(ans.text));
+      // 答對 = 良好(3)；用了提示 = 困難(2)；答錯 / 跳過 = 重來(1)
+      const grade = correct ? (quiz.hintUsed ? 2 : 3) : 1;
+
+      const res = calculateSM2(card, grade);
+      Object.assign(card, res);
+      card.quizRight = (card.quizRight || 0) + (correct ? 1 : 0);
+      card.quizWrong = (card.quizWrong || 0) + (correct ? 0 : 1);
+      card.quizLast = correct ? 'right' : 'wrong';
+      card.quizAt = res.lastReviewed;
+      recordDailyReview();
+      saveState();
+
+      quiz.results.push({ id: card.id, correct, skipped: !!ans.skipped, hint: quiz.hintUsed });
+
+      if (navigator.vibrate) { try { navigator.vibrate(correct ? 15 : [30, 40, 30]); } catch (e) {} }
+      renderQuizFeedback(card, ans, correct);
+    }
+
+    function renderQuizFeedback(card, ans, correct) {
+      if (quiz.mode === 'choice') {
+        quiz.options.forEach((o, i) => {
+          const b = document.getElementById('quizOpt' + i);
+          if (!b) return;
+          b.disabled = true;
+          b.classList.remove('hover:border-amber-500/60', 'border-stone-800');
+          if (o.correct) b.classList.add('border-emerald-500', 'bg-emerald-950/40');
+          else if (ans.choiceIdx === i) b.classList.add('border-red-500', 'bg-red-950/40');
+          else b.classList.add('opacity-50');
+        });
+        document.getElementById('btnQuizSkip2').disabled = true;
+      } else {
+        const inp = document.getElementById('quizInput');
+        inp.disabled = true;
+        inp.blur();
+        inp.classList.remove('border-stone-700', 'border-emerald-500', 'border-red-500');
+        inp.classList.add(correct ? 'border-emerald-500' : 'border-red-500');
+        ['btnQuizCheck', 'btnQuizHint', 'btnQuizSkip1'].forEach(id => { document.getElementById(id).disabled = true; });
+      }
+
+      const fb = document.getElementById('quizFeedback');
+      fb.className = 'rounded-2xl border p-4 space-y-3 ' + (correct ? 'border-emerald-700/60 bg-emerald-950/20' : 'border-red-800/60 bg-red-950/20');
+      const banner = document.getElementById('quizBanner');
+      banner.className = 'text-lg font-bold ' + (correct ? 'text-emerald-300' : 'text-red-300');
+      banner.innerText = correct
+        ? (quiz.hintUsed ? '✅ 答對了（用了提示，記為「困難」）' : '✅ 答對了！')
+        : (ans.skipped ? '⏭ 先跳過，記為答錯' : '❌ 答錯了');
+
+      const yourEl = document.getElementById('quizYourAnswer');
+      if (!correct && !ans.skipped && quiz.mode === 'type') {
+        const typed = quizNorm(ans.text);
+        const near = typed && Array.from(quizAccepted(card)).some(a => a.length >= 4 && levenshtein(typed, a) <= 1);
+        yourEl.innerHTML = `你的答案：<span class="line-through text-red-300">${escapeHtml(ans.text)}</span>` + (near ? ' <span class="text-amber-300">拼字只差一點點</span>' : '');
+        yourEl.classList.remove('hidden');
+      } else {
+        yourEl.classList.add('hidden');
+      }
+
+      document.getElementById('quizCorrectWord').innerText = card.front;
+      const ph = document.getElementById('quizCorrectPhonetic');
+      ph.innerText = card.phonetic || '';
+      ph.classList.toggle('hidden', !card.phonetic);
+      const exLines = String(card.back || '').split('\n\n').slice(1).join('\n').split('\n').filter(l => l.trim());
+      document.getElementById('quizExample').innerHTML = exLines.map(l => `<p>${escapeHtml(l)}</p>`).join('');
+
+      const fam = familiarityOf(card);
+      document.getElementById('quizFamiliar').innerHTML = `熟悉度：<span class="px-1.5 py-0.5 rounded font-mono ${fam.cls}">${fam.label}</span> · ` +
+        (correct ? `下次複習：${card.interval} 天後` : '已標記為不熟，會出現在待複習，並降低難度係數');
+
+      fb.classList.remove('hidden');
+      setRecTarget('word');
+      updateRecUI();
+      document.getElementById('btnQuizNext').innerText = (quiz.idx + 1 >= quiz.ids.length) ? '查看結果' : '下一題 →';
+      document.getElementById('quizNextBar').classList.remove('hidden');
+
+      if (state.settings && state.settings.autoPronounce) setTimeout(quizPlayWord, 200);
+      setTimeout(() => { fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 50);
+    }
+
+    function quizPlayWord() {
+      const card = quizCurrentCard();
+      if (card) playPronunciation(card.front, card.audioUrl);
+    }
+
+    function nextQuizQuestion() {
+      if (!quiz || !quiz.answered) return;
+      quiz.idx++;
+      loadQuizQuestion();
+    }
+
+    function showQuizResult() {
+      resetRecording();
+      document.getElementById('quizProgressBar').style.width = '100%';
+      document.getElementById('quizCurrentIdx').innerText = quiz.ids.length;
+      document.getElementById('quizQuestionArea').classList.add('hidden');
+      document.getElementById('quizNextBar').classList.add('hidden');
+      const area = document.getElementById('quizResultArea');
+      area.classList.remove('hidden');
+
+      const total = quiz.results.length;
+      const ok = quiz.results.filter(r => r.correct).length;
+      const pct = total ? Math.round(ok / total * 100) : 0;
+      const wrongs = quiz.results.filter(r => !r.correct).map(r => state.cards.find(c => c.id === r.id)).filter(Boolean);
+      const emoji = pct === 100 ? '🏆' : pct >= 80 ? '🎉' : pct >= 50 ? '💪' : '📚';
+
+      let html = `
+        <div class="rounded-3xl bg-stone-900 border border-stone-800 p-6 text-center">
+          <p class="text-4xl">${emoji}</p>
+          <p class="text-4xl font-bold font-mono text-white mt-2">${ok} <span class="text-stone-500 text-2xl">/ ${total}</span></p>
+          <p class="text-sm text-amber-400 mt-1">正確率 ${pct}%</p>
+          <p class="text-[11px] text-stone-500 mt-2">每一題的結果都已記入熟悉度</p>
+        </div>`;
+      if (wrongs.length) {
+        html += `<div class="rounded-2xl bg-stone-900 border border-stone-800 p-4 space-y-2">
+          <p class="text-xs font-bold text-red-300">答錯的單字（${wrongs.length}）</p>`;
+        wrongs.forEach(c => {
+          html += `<div class="flex items-center justify-between gap-2 py-2 border-t border-stone-800/70">
+            <div class="min-w-0"><p class="text-base font-serif text-white">${escapeHtml(c.front)}</p>
+            <p class="text-xs text-stone-400 truncate">${escapeHtml(getQuizMeaning(c).zh.replace(/\n/g, ' '))}</p></div>
+            <button onclick="playPronunciation('${escapeQuotes(c.front)}', '${escapeQuotes(c.audioUrl || '')}')" class="shrink-0 p-2.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 active:scale-95">🔊</button>
+          </div>`;
+        });
+        html += `</div>`;
+      }
+      html += `<div class="space-y-2 pb-2">`;
+      if (wrongs.length) html += `<button onclick="retryQuizWrong()" class="w-full py-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold">重考答錯的（${wrongs.length}）</button>`;
+      html += `<button onclick="reopenQuizSetup()" class="w-full py-3.5 rounded-xl bg-stone-800 text-stone-200 font-semibold">再測一次</button>
+        <button onclick="exitQuiz(true)" class="w-full py-3.5 rounded-xl bg-stone-900 border border-stone-800 text-stone-400">返回牌組</button></div>`;
+      area.innerHTML = html;
+      const sc = document.getElementById('quizScroll');
+      if (sc) sc.scrollTop = 0;
+    }
+
+    function reopenQuizSetup() {
+      if (!quiz) return;
+      openQuizSetup(quiz.deckId);
+    }
+
+    function retryQuizWrong() {
+      if (!quiz) return;
+      const ids = shuffleArr(quiz.results.filter(r => !r.correct).map(r => r.id));
+      if (ids.length) startQuiz(ids, quiz.deckId, quiz.mode);
+    }
+
+    function exitQuiz(force) {
+      if (!force && quiz && quiz.idx < quiz.ids.length && quiz.results.length > 0) {
+        if (!confirm('確定要結束測驗嗎？已作答題目的結果都已記錄。')) return;
+      }
+      navigate('decks');
+    }
+
+    // 測驗鍵盤操作：Enter 檢查 / 下一題；選擇題按 1-4
+    window.addEventListener('keydown', (e) => {
+      if (currentView !== 'quiz' || !quiz || e.repeat) return;
+      if (e.target && e.target.tagName === 'BUTTON') return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!quiz.answered) { if (quiz.mode === 'type') checkQuizTyping(); }
+        else if (quiz.idx < quiz.ids.length) nextQuizQuestion();
+      } else if (!quiz.answered && quiz.mode === 'choice' && /^[1-4]$/.test(e.key)) {
+        answerQuizChoice(parseInt(e.key, 10) - 1);
+      }
+    });
+
+    // ==============================================
+    // 12. 錄音跟讀比對 (MediaRecorder)
+    // 錄音只存在記憶體，換題或離開就會丟棄，不寫入儲存空間、不上傳、不同步。
+    // ==============================================
+    const rec = { state: 'idle', mr: null, stream: null, chunks: [], blob: null, url: null, audio: null, timer: null, t0: 0, target: 'word', msg: '', msgCls: '' };
+    const REC_MAX_SEC = 30;
+
+    function recPanelHTML() {
+      return `
+      <div class="rec-panel rounded-2xl border border-stone-800 bg-stone-950/60 p-3 space-y-2.5" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-amber-400">🎙 跟讀比對</span>
+          <div class="flex text-[11px] bg-stone-900 border border-stone-800 rounded-lg p-0.5">
+            <button data-rec-target="word" onclick="event.stopPropagation(); setRecTarget('word')" class="px-2.5 py-1 rounded-md transition">單字</button>
+            <button data-rec-target="sentence" onclick="event.stopPropagation(); setRecTarget('sentence')" class="px-2.5 py-1 rounded-md transition">例句</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-rec-btn="std" onclick="event.stopPropagation(); recPlayStandard()" class="py-3 rounded-xl bg-stone-900 border border-stone-700 text-stone-200 text-sm font-semibold active:scale-95 transition">🔊 標準發音</button>
+          <button data-rec-btn="rec" onclick="event.stopPropagation(); recToggle()" class="py-3 rounded-xl text-sm font-semibold active:scale-95 transition">🎙 開始錄音</button>
+          <button data-rec-btn="mine" onclick="event.stopPropagation(); recPlayMine()" class="py-3 rounded-xl text-sm font-semibold active:scale-95 transition">▶ 我的聲音</button>
+          <button data-rec-btn="cmp" onclick="event.stopPropagation(); recCompare()" class="py-3 rounded-xl text-sm font-semibold active:scale-95 transition">🔁 輪流比對</button>
+        </div>
+        <p data-rec-msg class="text-[11px] text-stone-500 leading-relaxed"></p>
+      </div>`;
+    }
+
+    function renderRecPanels() {
+      ['recSlotStudy', 'recSlotQuiz'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = recPanelHTML();
+      });
+      updateRecUI();
+    }
+
+    function recGetCard() {
+      if (currentView === 'quiz') return quizCurrentCard();
+      if (currentView === 'study') return studyQueue[currentStudyIndex] || null;
+      return null;
+    }
+
+    function recTargetText() {
+      const card = recGetCard();
+      if (!card) return '';
+      return rec.target === 'sentence' ? getExampleSentence(card) : card.front;
+    }
+
+    function setRecMsg(msg, cls) { rec.msg = msg || ''; rec.msgCls = cls || ''; updateRecUI(); }
+
+    function setRecTarget(t) {
+      if (t === 'sentence') {
+        const card = recGetCard();
+        if (!card || !getExampleSentence(card)) t = 'word';
+      }
+      if (rec.target !== t) resetRecording();
+      rec.target = t;
+      updateRecUI();
+    }
+
+    function recElapsed() {
+      const s = Math.floor((Date.now() - rec.t0) / 1000);
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    function updateRecUI() {
+      const card = recGetCard();
+      const hasSentence = !!(card && getExampleSentence(card));
+      if (rec.target === 'sentence' && !hasSentence) rec.target = 'word';
+      const hasRec = !!rec.blob;
+      const busy = rec.state === 'recording' || rec.state === 'starting';
+      document.querySelectorAll('[data-rec-target]').forEach(b => {
+        const t = b.getAttribute('data-rec-target');
+        const on = rec.target === t;
+        const dis = (t === 'sentence' && !hasSentence);
+        b.disabled = dis;
+        b.className = 'px-2.5 py-1 rounded-md transition ' + (on ? 'bg-amber-500 text-stone-950 font-bold' : (dis ? 'text-stone-700' : 'text-stone-400'));
+      });
+      document.querySelectorAll('[data-rec-btn]').forEach(b => {
+        const k = b.getAttribute('data-rec-btn');
+        const base = 'py-3 rounded-xl text-sm font-semibold active:scale-95 transition ';
+        if (k === 'rec') {
+          if (rec.state === 'recording') {
+            b.className = base + 'bg-red-600 text-white border border-red-500 animate-pulse';
+            b.innerText = '⏹ 停止 ' + recElapsed();
+          } else if (rec.state === 'starting') {
+            b.className = base + 'bg-stone-800 text-stone-400 border border-stone-700';
+            b.innerText = '等待麥克風…';
+          } else {
+            b.className = base + 'bg-red-500/15 text-red-300 border border-red-500/40';
+            b.innerText = hasRec ? '🎙 重新錄音' : '🎙 開始錄音';
+          }
+          b.disabled = rec.state === 'starting';
+        } else if (k === 'mine') {
+          b.disabled = !hasRec || busy;
+          b.className = base + (hasRec && !busy ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40' : 'bg-stone-900 text-stone-600 border border-stone-800');
+        } else if (k === 'cmp') {
+          b.disabled = !hasRec || busy;
+          b.className = base + (hasRec && !busy ? 'bg-amber-500 text-stone-950 border border-amber-500' : 'bg-stone-900 text-stone-600 border border-stone-800');
+        } else if (k === 'std') {
+          b.disabled = busy;
+        }
+      });
+      const defMsg = rec.state === 'recording' ? '錄音中… 唸完再按一次「停止」（最長 ' + REC_MAX_SEC + ' 秒）'
+        : hasRec ? '錄好了！按「輪流比對」會先播標準發音，再播你的聲音。'
+          : '先按「標準發音」聽一次，再按「開始錄音」跟著唸。';
+      document.querySelectorAll('[data-rec-msg]').forEach(p => {
+        p.innerText = rec.msg || defMsg;
+        p.className = 'text-[11px] leading-relaxed ' + (rec.msgCls === 'err' ? 'text-red-300' : 'text-stone-500');
+      });
+    }
+
+    function stopAllPlayback() {
+      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+      try { if (currentAudioObj) { currentAudioObj.pause(); currentAudioObj = null; } } catch (e) {}
+      try { if (rec.audio) { rec.audio.pause(); rec.audio = null; } } catch (e) {}
+    }
+
+    function releaseRecStream() {
+      if (rec.stream) { try { rec.stream.getTracks().forEach(t => t.stop()); } catch (e) {} }
+      rec.stream = null;
+    }
+
+    // 丟棄目前錄音並釋放麥克風（換題、換目標、離開頁面時呼叫）
+    function resetRecording() {
+      if (rec.timer) { clearInterval(rec.timer); rec.timer = null; }
+      if (rec.mr && rec.state === 'recording') {
+        rec.mr.onstop = null; rec.mr.ondataavailable = null;
+        try { rec.mr.stop(); } catch (e) {}
+      }
+      rec.mr = null;
+      releaseRecStream();
+      try { if (rec.audio) { rec.audio.pause(); } } catch (e) {}
+      rec.audio = null;
+      if (rec.url) { try { URL.revokeObjectURL(rec.url); } catch (e) {} }
+      rec.url = null; rec.blob = null; rec.chunks = [];
+      rec.state = 'idle'; rec.msg = ''; rec.msgCls = '';
+      updateRecUI();
+    }
+
+    function pickRecMime() {
+      if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+      const list = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+      for (const t of list) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) {} }
+      return '';
+    }
+
+    async function recToggle() {
+      if (rec.state === 'starting') return;
+      if (rec.state === 'recording') { stopRec(); return; }
+      await startRec();
+    }
+
+    async function startRec() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+        setRecMsg('這個瀏覽器不支援錄音。請改用較新的 Safari、Chrome 或 Edge，並確認網址是 https。', 'err');
+        return;
+      }
+      stopAllPlayback();
+      if (rec.url) { try { URL.revokeObjectURL(rec.url); } catch (e) {} }
+      rec.url = null; rec.blob = null; rec.chunks = [];
+      rec.state = 'starting'; setRecMsg('');
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      } catch (e) {
+        rec.state = 'idle';
+        const name = e && e.name;
+        if (name === 'NotAllowedError' || name === 'SecurityError') setRecMsg('麥克風權限被拒絕。請到瀏覽器或系統設定，允許這個網站使用麥克風後再試一次。', 'err');
+        else if (name === 'NotFoundError') setRecMsg('找不到麥克風裝置。', 'err');
+        else setRecMsg('無法啟動錄音：' + (name || '未知錯誤'), 'err');
+        return;
+      }
+      // 等待權限期間若已離開畫面就放棄
+      if (currentView !== 'study' && currentView !== 'quiz') {
+        try { stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        rec.state = 'idle';
+        return;
+      }
+      rec.stream = stream;
+      const mime = pickRecMime();
+      let mr;
+      try {
+        mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      } catch (e) {
+        releaseRecStream(); rec.state = 'idle';
+        setRecMsg('無法建立錄音器：' + (e && e.message ? e.message : e), 'err');
+        return;
+      }
+      rec.mr = mr; rec.chunks = [];
+      mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) rec.chunks.push(ev.data); };
+      mr.onstop = () => {
+        if (rec.timer) { clearInterval(rec.timer); rec.timer = null; }
+        releaseRecStream();
+        const type = mr.mimeType || mime || 'audio/webm';
+        const blob = new Blob(rec.chunks, { type });
+        rec.chunks = [];
+        rec.mr = null;
+        if (blob.size < 800) {
+          rec.state = 'idle';
+          setRecMsg('錄到的聲音太短了，請再試一次。', 'err');
+          return;
+        }
+        rec.blob = blob;
+        rec.url = URL.createObjectURL(blob);
+        rec.state = 'ready';
+        setRecMsg('');
+      };
+      mr.onerror = () => { resetRecording(); setRecMsg('錄音發生錯誤，請再試一次。', 'err'); };
+      mr.start();
+      rec.state = 'recording';
+      rec.t0 = Date.now();
+      rec.timer = setInterval(() => {
+        if ((Date.now() - rec.t0) / 1000 >= REC_MAX_SEC) { stopRec(); return; }
+        updateRecUI();
+      }, 250);
+      updateRecUI();
+    }
+
+    function stopRec() {
+      if (rec.mr && rec.state === 'recording') {
+        try { rec.mr.stop(); } catch (e) { resetRecording(); }
+      }
+      if (rec.timer) { clearInterval(rec.timer); rec.timer = null; }
+    }
+
+    // 播放標準發音（單字優先用線上真人錄音，其次 TTS），播完呼叫 done
+    function playStandardTarget(done) {
+      const card = recGetCard();
+      const text = recTargetText();
+      let finished = false;
+      const fin = () => { if (finished) return; finished = true; if (done) done(); };
+      if (!card || !text) { fin(); return; }
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      try { if (currentAudioObj) { currentAudioObj.pause(); currentAudioObj = null; } } catch (e) {}
+
+      const speak = () => {
+        if (!('speechSynthesis' in window)) { fin(); return; }
+        try {
+          const u = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').trim());
+          u.lang = 'en-US';
+          u.rate = parseFloat((state.settings && state.settings.speechRate) || 0.9);
+          applyVoice(u);
+          u.onend = fin; u.onerror = fin;
+          window.speechSynthesis.speak(u);
+        } catch (e) { fin(); }
+      };
+
+      if (rec.target === 'word' && card.audioUrl && String(card.audioUrl).startsWith('http')) {
+        try {
+          const a = new Audio(card.audioUrl);
+          currentAudioObj = a;
+          a.onended = fin;
+          a.onerror = () => { if (!finished) speak(); };
+          a.play().catch(() => { if (!finished) speak(); });
+          return;
+        } catch (e) { /* fall through to TTS */ }
+      }
+      speak();
+    }
+
+    function recPlayStandard() {
+      if (rec.state === 'recording') return;
+      if (!recTargetText()) return;
+      if (rec.audio) { try { rec.audio.pause(); } catch (e) {} }
+      playStandardTarget();
+    }
+
+    function playMine(done) {
+      if (!rec.url) { if (done) done(); return; }
+      try {
+        if (rec.audio) { rec.audio.pause(); }
+        const a = new Audio(rec.url);
+        rec.audio = a;
+        a.onended = () => { if (done) done(); };
+        a.onerror = () => { setRecMsg('無法播放這段錄音。', 'err'); if (done) done(); };
+        const p = a.play();
+        if (p && p.catch) p.catch(() => setRecMsg('瀏覽器擋住了自動播放，請直接按「我的聲音」。', 'err'));
+      } catch (e) { setRecMsg('無法播放這段錄音。', 'err'); }
+    }
+
+    function recPlayMine() {
+      if (!rec.blob || rec.state === 'recording') return;
+      stopAllPlayback();
+      playMine();
+    }
+
+    function recCompare() {
+      if (!rec.blob || rec.state === 'recording') return;
+      stopAllPlayback();
+      setRecMsg('先播標準發音…');
+      playStandardTarget(() => {
+        setTimeout(() => { setRecMsg('現在播你的聲音…'); playMine(() => setRecMsg('')); }, 350);
+      });
+    }
+
+    // ==============================================
+    // 13. 測驗成績（統計頁）
+    // ==============================================
+    function renderQuizStats() {
+      const el = document.getElementById('statQuizBox');
+      if (!el) return;
+      let right = 0, wrong = 0;
+      state.cards.forEach(c => { right += c.quizRight || 0; wrong += c.quizWrong || 0; });
+      const total = right + wrong;
+      const worst = state.cards.filter(c => (c.quizWrong || 0) > 0)
+        .sort((a, b) => (b.quizWrong || 0) - (a.quizWrong || 0) || ((a.quizRight || 0) - (b.quizRight || 0)))
+        .slice(0, 5);
+      if (!total) {
+        el.innerHTML = '<p class="text-xs text-stone-500">還沒有測驗紀錄。到「牌組」按 📝 測驗開始第一次！</p>';
+        return;
+      }
+      let html = `<div class="grid grid-cols-3 gap-2 text-center">
+        <div class="bg-stone-950/60 rounded-xl p-2.5 border border-stone-800/80"><p class="text-[11px] text-stone-400">作答</p><p class="text-lg font-bold font-mono text-white">${total}</p></div>
+        <div class="bg-stone-950/60 rounded-xl p-2.5 border border-stone-800/80"><p class="text-[11px] text-emerald-400">答對</p><p class="text-lg font-bold font-mono text-white">${right}</p></div>
+        <div class="bg-stone-950/60 rounded-xl p-2.5 border border-stone-800/80"><p class="text-[11px] text-red-400">答錯</p><p class="text-lg font-bold font-mono text-white">${wrong}</p></div>
+      </div><p class="text-xs text-stone-400">累計正確率 <strong class="text-amber-400">${Math.round(right / total * 100)}%</strong></p>`;
+      if (worst.length) {
+        html += `<div class="pt-1"><p class="text-xs font-bold text-red-300 mb-1.5">最常答錯</p>` + worst.map(c =>
+          `<div class="flex justify-between items-center py-1.5 border-t border-stone-800/70 text-sm">
+            <span class="font-serif text-white">${escapeHtml(c.front)}</span>
+            <span class="text-xs font-mono text-stone-400">✗${c.quizWrong || 0} · ✓${c.quizRight || 0}</span></div>`).join('') + `</div>`;
+      }
+      el.innerHTML = html;
+    }
+
     // Helpers
     function escapeHtml(str) {
       if (!str) return '';
@@ -2715,6 +3610,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     // Initialize App
     document.addEventListener('DOMContentLoaded', () => {
       renderDecksOverview();
+      renderRecPanels();
       renderUpdateUI();
       initAutoSync();
       setTimeout(() => checkForUpdate(false), 2000); // 啟動後靜默檢查一次

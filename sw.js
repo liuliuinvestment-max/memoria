@@ -1,5 +1,5 @@
 // ⚠️ 發佈新版時：請同步修改此處與 index.html 內的 APP_VERSION
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const CACHE_NAME = 'memoria-anki-pwa-v' + APP_VERSION;
 const ASSETS_TO_CACHE = [
   './',
