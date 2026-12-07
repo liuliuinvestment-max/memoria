@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Memoria — 間隔重複記憶卡 (Anki PWA)</title>
+  
+  <!-- PWA Meta Tags -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#090a0f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Memoria">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+
+  <!-- Typography & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+            serif: ['"Newsreader"', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+            },
+            again: '#ef4444',
+            hard: '#f97316',
+            good: '#10b981',
+            easy: '#3b82f6',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Safe Area Insets for iOS Home Indicator & Notch */
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.3);
+      border-radius: 9999px;
+    }
+
+    /* 3D Flip Card Effect */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      text-align: center;
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    .card-flipped .card-inner {
+      transform: rotateY(180deg);
+    }
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: 1.5rem;
+    }
+    .card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Soft Grain Overlay */
+    .grain-overlay {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+  </style>
+</head>
+<body class="bg-stone-950 text-stone-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300 grain-overlay">
+
+  <!-- PWA Install Banner (Mobile Top) -->
+  <div id="installBanner" class="hidden bg-gradient-to-r from-amber-600 to-amber-700 text-white px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between shadow-lg sticky top-0 z-50">
+    <div class="flex items-center space-x-2">
+      <span class="text-base">📲</span>
+      <span><strong>安裝到手機主畫面</strong>，享受免連網秒開體驗</span>
+    </div>
+    <div class="flex items-center space-x-2">
+      <button id="btnInstallPwa" class="bg-stone-950 text-amber-300 hover:bg-stone-900 px-3 py-1 rounded-full font-semibold text-xs shadow transition">立即安裝</button>
+      <button id="btnCloseBanner" class="text-white/80 hover:text-white text-base leading-none px-1">✕</button>
+    </div>
+  </div>
+
+  <!-- iOS Share Modal Guide -->
+  <div id="iosModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="bg-stone-900 border border-stone-800 rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl animate-in fade-in slide-in-from-bottom">
+      <div class="w-12 h-12 mx-auto bg-amber-500/20 text-amber-400 rounded-full flex items-center justify-center text-2xl">
+        📱
+      </div>
+      <h3 class="text-lg font-bold text-white">在 iPhone / iPad 安裝</h3>
+      <div class="text-xs text-stone-300 space-y-3 text-left bg-stone-950 p-4 rounded-xl border border-stone-800/80">
+        <p class="flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center justify-center text-xs">1</span>
+          點擊 Safari 底部的「分享」按鈕 <svg class="w-4 h-4 inline text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+        </p>
+        <p class="flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center justify-center text-xs">2</span>
+          往下滑動找到並點擊「<strong>加入主畫面</strong>」
+        </p>
+        <p class="flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center justify-center text-xs">3</span>
+          點擊右上角「<strong>新增</strong>」即完成
+        </p>
+      </div>
+      <button onclick="document.getElementById('iosModal').classList.add('hidden')" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold rounded-xl transition">我知道了</button>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="flex-1 flex flex-col max-w-xl mx-auto w-full px-4 sm:px-6 pb-20">
+
+    <!-- Top App Bar -->
+    <header class="py-4 flex items-center justify-between border-b border-stone-800/80">
+      <div class="flex items-center space-x-2.5 cursor-pointer" onclick="navigate('decks')">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-600 to-amber-400 flex items-center justify-center shadow-lg shadow-amber-500/20 text-stone-950 font-extrabold text-base tracking-tighter">
+          M
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white flex items-center gap-1.5">
+            Memoria
+            <span class="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-medium">SRS</span>
+          </h1>
+          <p class="text-[11px] text-stone-400">間隔重複記憶</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-2">
+        <!-- Streak Counter -->
+        <div class="flex items-center space-x-1 px-2.5 py-1 rounded-full bg-stone-900 border border-stone-800 text-xs text-amber-400 font-mono">
+          <span>🔥</span>
+          <span id="streakCount" class="font-bold">1</span>
+          <span class="text-[10px] text-stone-400">天</span>
+        </div>
+        
+        <!-- Theme Toggle -->
+        <button id="btnThemeToggle" class="p-2 rounded-xl bg-stone-900 border border-stone-800 text-stone-400 hover:text-white transition" title="切換主題">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- CONTENT VIEWS -->
+    <main class="flex-1 mt-4">
+      
+      <!-- ============================================== -->
+      <!-- VIEW 1: DECKS OVERVIEW (首頁牌組列表) -->
+      <!-- ============================================== -->
+      <section id="viewDecks" class="space-y-5">
+        
+        <!-- Study Summary Hero -->
+        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-stone-900 via-stone-900 to-stone-850 p-5 border border-stone-800 shadow-xl">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-amber-500 font-semibold font-mono">今日學習概況</p>
+              <h2 class="text-2xl font-bold mt-1 text-white">準備好挑戰記憶了嗎？</h2>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-lg">
+              ⚡
+            </div>
+          </div>
+          
+          <div class="grid grid-cols-3 gap-3 mt-5">
+            <div class="bg-stone-950/60 rounded-xl p-3 border border-stone-800/80 text-center">
+              <p class="text-[11px] text-red-400 font-medium">待複習</p>
+              <p id="totalDueCount" class="text-xl font-bold font-mono text-white mt-0.5">0</p>
+            </div>
+            <div class="bg-stone-950/60 rounded-xl p-3 border border-stone-800/80 text-center">
+              <p class="text-[11px] text-amber-400 font-medium">新卡片</p>
+              <p id="totalNewCount" class="text-xl font-bold font-mono text-white mt-0.5">0</p>
+            </div>
+            <div class="bg-stone-950/60 rounded-xl p-3 border border-stone-800/80 text-center">
+              <p class="text-[11px] text-emerald-400 font-medium">今日已學</p>
+              <p id="totalStudiedToday" class="text-xl font-bold font-mono text-white mt-0.5">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Decks Header & Action -->
+        <div class="flex items-center justify-between pt-1">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-stone-400">我的牌組 (Decks)</h3>
+          <div class="flex items-center space-x-2">
+            <button onclick="openImportModal()" class="text-xs px-2.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-850 border border-stone-800 text-stone-300 transition">
+              匯入
+            </button>
+            <button onclick="openCreateDeckModal()" class="text-xs px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold transition flex items-center gap-1 shadow-sm">
+              <span>+</span> 新增牌組
+            </button>
+          </div>
+        </div>
+
+        <!-- Deck Cards List -->
+        <div id="deckListContainer" class="space-y-3">
+          <!-- Rendered via JavaScript -->
+        </div>
+
+      </section>
+
+      <!-- ============================================== -->
+      <!-- VIEW 2: STUDY / REVIEW SESSION (複習記憶卡) -->
+      <!-- ============================================== -->
+      <section id="viewStudy" class="hidden flex flex-col h-[calc(100vh-140px)]">
+        
+        <!-- Header & Progress -->
+        <div class="flex items-center justify-between pb-3 border-b border-stone-800">
+          <button onclick="exitStudy()" class="text-xs text-stone-400 hover:text-white flex items-center gap-1">
+            ✕ 結束複習
+          </button>
+          <div class="flex items-center gap-2">
+            <span id="studyDeckName" class="text-xs font-semibold text-stone-300 max-w-[150px] truncate">英文核心字彙</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-stone-900 border border-stone-800 text-amber-400 font-bold">
+              <span id="studyCurrentIdx">1</span> / <span id="studyTotalCount">10</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full bg-stone-900 h-1.5 rounded-full mt-2 overflow-hidden">
+          <div id="studyProgressBar" class="bg-gradient-to-r from-amber-500 to-emerald-400 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- Card Container (Flip Card) -->
+        <div class="flex-1 my-4 flex flex-col justify-center perspective-1000">
+          <div id="flashcardBox" onclick="flipCurrentCard()" class="w-full h-80 sm:h-96 cursor-pointer select-none">
+            <div class="card-inner">
+              
+              <!-- Front Side -->
+              <div class="card-front bg-stone-900 border border-stone-800 p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
+                <div class="flex justify-between items-center text-xs text-stone-500 font-mono">
+                  <span id="cardCategoryPill" class="px-2 py-0.5 rounded bg-stone-800 text-stone-300 uppercase">問題 (Front)</span>
+                  <span class="flex items-center gap-1 text-[11px]">👆 點擊卡片翻面</span>
+                </div>
+                
+                <div class="my-auto overflow-y-auto max-h-48 px-2">
+                  <p id="cardFrontText" class="text-2xl sm:text-3xl font-serif text-white font-medium tracking-wide leading-relaxed">
+                    Ephemeral
+                  </p>
+                </div>
+
+                <div class="text-center text-xs text-stone-500 flex justify-center items-center gap-2">
+                  <span>快捷鍵: <kbd class="px-1.5 py-0.5 bg-stone-800 rounded text-stone-400 font-mono">Space</kbd> 顯示答案</span>
+                </div>
+              </div>
+
+              <!-- Back Side -->
+              <div class="card-back bg-stone-900 border border-amber-600/30 p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
+                <div class="flex justify-between items-center text-xs text-amber-400 font-mono">
+                  <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 uppercase">解答 (Back)</span>
+                  <span id="cardTagsPill" class="text-[11px] text-stone-400">#GRE #Vocabulary</span>
+                </div>
+
+                <div class="my-auto overflow-y-auto max-h-48 px-2 space-y-3">
+                  <p id="cardBackText" class="text-xl sm:text-2xl font-serif text-amber-200 font-medium tracking-wide">
+                    短暫的、轉瞬即逝的 (Lasting for a very short time)
+                  </p>
+                  <p id="cardExtraNotes" class="text-xs sm:text-sm text-stone-400 leading-relaxed italic border-t border-stone-800 pt-2">
+                    例句：Fame in the digital age is increasingly ephemeral.
+                  </p>
+                </div>
+
+                <div class="text-center text-[11px] text-stone-500">
+                  請依回憶難度評分 (1 ~ 4)
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="pt-2">
+          
+          <!-- Show Answer Button (Before Flip) -->
+          <div id="flipActionRow">
+            <button onclick="flipCurrentCard()" class="w-full py-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-base shadow-lg shadow-amber-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+              <span>顯示答案</span>
+              <span class="text-xs opacity-75 font-mono">(Space)</span>
+            </button>
+          </div>
+
+          <!-- Rating Buttons (After Flip: Again, Hard, Good, Easy) -->
+          <div id="rateActionRow" class="hidden grid grid-cols-4 gap-2">
+            
+            <!-- Again -->
+            <button onclick="rateCard(1)" class="group flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-red-950/40 hover:bg-red-900/60 border border-red-800/60 active:scale-95 transition">
+              <span id="timeAgain" class="text-[10px] font-mono font-bold text-red-400">10 分</span>
+              <span class="text-xs sm:text-sm font-bold text-white mt-0.5">重來</span>
+              <span class="text-[9px] text-stone-400 font-mono">(1)</span>
+            </button>
+
+            <!-- Hard -->
+            <button onclick="rateCard(2)" class="group flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-orange-950/40 hover:bg-orange-900/60 border border-orange-800/60 active:scale-95 transition">
+              <span id="timeHard" class="text-[10px] font-mono font-bold text-orange-400">1 天</span>
+              <span class="text-xs sm:text-sm font-bold text-white mt-0.5">困難</span>
+              <span class="text-[9px] text-stone-400 font-mono">(2)</span>
+            </button>
+
+            <!-- Good -->
+            <button onclick="rateCard(3)" class="group flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-800/60 active:scale-95 transition">
+              <span id="timeGood" class="text-[10px] font-mono font-bold text-emerald-400">3 天</span>
+              <span class="text-xs sm:text-sm font-bold text-white mt-0.5">良好</span>
+              <span class="text-[9px] text-stone-400 font-mono">(3)</span>
+            </button>
+
+            <!-- Easy -->
+            <button onclick="rateCard(4)" class="group flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-blue-950/40 hover:bg-blue-900/60 border border-blue-800/60 active:scale-95 transition">
+              <span id="timeEasy" class="text-[10px] font-mono font-bold text-blue-400">5 天</span>
+              <span class="text-xs sm:text-sm font-bold text-white mt-0.5">簡單</span>
+              <span class="text-[9px] text-stone-400 font-mono">(4)</span>
+            </button>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- ============================================== -->
+      <!-- VIEW 3: CARD MANAGER / BROWSER (卡片管理庫) -->
+      <!-- ============================================== -->
+      <section id="viewCards" class="hidden space-y-4">
+        
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-white">卡片庫存管理</h2>
+          <button onclick="openCardModal()" class="text-xs px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold transition flex items-center gap-1">
+            <span>+</span> 新增卡片
+          </button>
+        </div>
+
+        <!-- Filter & Search Bar -->
+        <div class="flex gap-2">
+          <input type="text" id="cardSearchInput" oninput="renderCardManagerList()" placeholder="搜尋正面、背面或標籤..." class="flex-1 bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-amber-500 transition">
+          <select id="cardDeckFilter" onchange="renderCardManagerList()" class="bg-stone-900 border border-stone-800 rounded-xl px-3 py-2 text-xs text-stone-300 focus:outline-none focus:border-amber-500">
+            <option value="all">所有牌組</option>
+          </select>
+        </div>
+
+        <!-- Card Table / List -->
+        <div id="cardManagerList" class="space-y-2.5">
+          <!-- Rendered via JS -->
+        </div>
+
+      </section>
+
+      <!-- ============================================== -->
+      <!-- VIEW 4: STATS & PROGRESS (統計數據) -->
+      <!-- ============================================== -->
+      <section id="viewStats" class="hidden space-y-5">
+        
+        <div>
+          <h2 class="text-lg font-bold text-white">學習成就看板</h2>
+          <p class="text-xs text-stone-400">掌握你的長期記憶曲線與知識累積速度</p>
+        </div>
+
+        <!-- Metrics Grid -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-stone-900 border border-stone-800 rounded-2xl p-4">
+            <p class="text-xs text-stone-400 font-medium">總複習次數</p>
+            <p id="statTotalReviews" class="text-2xl font-bold font-mono text-white mt-1">0</p>
+            <p class="text-[10px] text-emerald-400 mt-1">累積知識躍進</p>
+          </div>
+          <div class="bg-stone-900 border border-stone-800 rounded-2xl p-4">
+            <p class="text-xs text-stone-400 font-medium">當前連續天數</p>
+            <p id="statStreakDays" class="text-2xl font-bold font-mono text-amber-400 mt-1">1 <span class="text-xs text-stone-400">天</span></p>
+            <p class="text-[10px] text-amber-500/80 mt-1">持之以恆最有效</p>
+          </div>
+        </div>
+
+        <!-- Mastery Distribution -->
+        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-3">
+          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-stone-400">卡片熟練度分佈</h3>
+          
+          <div class="space-y-2">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-emerald-400 font-medium">精通 (Mature · 間隔 > 21天)</span>
+                <span id="statMatureCount" class="font-mono text-stone-300">0</span>
+              </div>
+              <div class="w-full bg-stone-950 h-2 rounded-full overflow-hidden">
+                <div id="statMatureBar" class="bg-emerald-500 h-full transition-all" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-amber-400 font-medium">熟悉中 (Learning · 間隔 ≤ 21天)</span>
+                <span id="statLearningCount" class="font-mono text-stone-300">0</span>
+              </div>
+              <div class="w-full bg-stone-950 h-2 rounded-full overflow-hidden">
+                <div id="statLearningBar" class="bg-amber-500 h-full transition-all" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-stone-400 font-medium">尚未開始 (New)</span>
+                <span id="statNewCount" class="font-mono text-stone-300">0</span>
+              </div>
+              <div class="w-full bg-stone-950 h-2 rounded-full overflow-hidden">
+                <div id="statNewBar" class="bg-stone-600 h-full transition-all" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SRS Retention Tip -->
+        <div class="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 text-xs text-stone-300 leading-relaxed space-y-1.5">
+          <p class="font-bold text-amber-400 flex items-center gap-1.5">
+            <span>💡</span> 艾賓浩斯間隔重複理論
+          </p>
+          <p>
+            大腦遺忘的速度在記憶形成初期最快。透過在「即將忘記的關鍵節點」進行主動回想（Active Recall），大腦的神經突觸連結將以幾何級數強化，省下 80% 無效重複背誦時間。
+          </p>
+        </div>
+
+      </section>
+
+      <!-- ============================================== -->
+      <!-- VIEW 5: SETTINGS & BACKUP (設定與備份) -->
+      <!-- ============================================== -->
+      <section id="viewSettings" class="hidden space-y-5">
+        
+        <h2 class="text-lg font-bold text-white">系統設定與資料安全</h2>
+
+        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-4">
+          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-amber-500">資料備份與搬移</h3>
+          <p class="text-xs text-stone-400 leading-relaxed">
+            所有資料完全保存在手機的本機儲存空間（Local Storage），不會上傳至任何第三方伺服器，完全保護隱私。建議定期匯出備份檔。
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <button onclick="exportFullBackup()" class="flex-1 py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-stone-750 text-white font-medium text-xs transition border border-stone-700 flex items-center justify-center gap-2">
+              <span>💾</span> 匯出完整 JSON 備份
+            </button>
+            <label class="flex-1 py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-stone-750 text-white font-medium text-xs transition border border-stone-700 flex items-center justify-center gap-2 cursor-pointer text-center">
+              <span>📂</span> 匯入備份還原
+              <input type="file" id="backupFileInput" onchange="importFullBackup(event)" class="hidden" accept=".json">
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-4">
+          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-stone-400">安裝至手機指南</h3>
+          <div class="space-y-2 text-xs text-stone-300">
+            <div class="flex items-start gap-2">
+              <span class="text-base leading-none">🍎</span>
+              <div>
+                <strong class="text-white">iOS (iPhone/iPad):</strong>
+                <p class="text-stone-400 mt-0.5">以 Safari 開啟本頁，點擊底部分享按鈕 ➔ 選擇「加入主畫面」。</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-2 pt-2 border-t border-stone-800">
+              <span class="text-base leading-none">🤖</span>
+              <div>
+                <strong class="text-white">Android:</strong>
+                <p class="text-stone-400 mt-0.5">以 Chrome 開啟本頁，點擊右上角三點選單 ➔ 選擇「安裝應用程式」或「加到主畫面」。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-3">
+          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-red-400">重置與範例</h3>
+          <p class="text-xs text-stone-400">
+            若想重新載入預設示範題庫或清空資料，可使用以下按鈕：
+          </p>
+          <div class="flex gap-2">
+            <button onclick="resetToSampleDecks()" class="py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-semibold transition">
+              重設為內建精選牌組
+            </button>
+            <button onclick="clearAllData()" class="py-2 px-3 rounded-xl bg-red-950/40 hover:bg-red-900/40 text-red-400 border border-red-800/40 text-xs font-semibold transition">
+              清空所有記憶卡
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- Bottom Navigation Tab Bar (iOS Style) -->
+  <nav class="fixed bottom-0 left-0 right-0 bg-stone-950/95 backdrop-blur-md border-t border-stone-800/80 px-6 py-2 z-40 max-w-xl mx-auto">
+    <div class="flex justify-around items-center">
+      
+      <button onclick="navigate('decks')" id="tabDecks" class="flex flex-col items-center gap-1 text-amber-400 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+        <span class="text-[10px] font-medium">牌組</span>
+      </button>
+
+      <button onclick="navigate('cards')" id="tabCards" class="flex flex-col items-center gap-1 text-stone-400 hover:text-stone-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+        <span class="text-[10px] font-medium">卡片庫</span>
+      </button>
+
+      <button onclick="navigate('stats')" id="tabStats" class="flex flex-col items-center gap-1 text-stone-400 hover:text-stone-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+        <span class="text-[10px] font-medium">數據</span>
+      </button>
+
+      <button onclick="navigate('settings')" id="tabSettings" class="flex flex-col items-center gap-1 text-stone-400 hover:text-stone-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        <span class="text-[10px] font-medium">設定</span>
+      </button>
+
+    </div>
+  </nav>
+
+  <!-- ============================================== -->
+  <!-- MODALS: Add Deck, Add Card, Import Deck -->
+  <!-- ============================================== -->
+
+  <!-- Modal: Create / Edit Deck -->
+  <div id="deckModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-stone-900 border border-stone-800 rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <h3 id="deckModalTitle" class="text-base font-bold text-white">建立新牌組</h3>
+      <input type="hidden" id="editDeckId" value="">
+      <div>
+        <label class="text-xs text-stone-400 block mb-1">牌組名稱</label>
+        <input type="text" id="deckNameInput" placeholder="例如：日語日常會話、GRE 單字..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+      </div>
+      <div>
+        <label class="text-xs text-stone-400 block mb-1">說明備註 (選填)</label>
+        <input type="text" id="deckDescInput" placeholder="簡單描述此牌組的目的..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeModal('deckModal')" class="flex-1 py-2.5 rounded-xl bg-stone-800 text-stone-300 font-medium text-xs hover:bg-stone-750 transition">取消</button>
+        <button onclick="saveDeck()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition">儲存牌組</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create / Edit Card -->
+  <div id="cardModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-stone-900 border border-stone-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <h3 id="cardModalTitle" class="text-base font-bold text-white">新增記憶卡片</h3>
+      <input type="hidden" id="editCardId" value="">
+      
+      <div>
+        <label class="text-xs text-stone-400 block mb-1">所屬牌組</label>
+        <select id="cardDeckSelect" class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+        </select>
+      </div>
+
+      <div>
+        <label class="text-xs text-stone-400 block mb-1">正面 (Front · 問題/提示/單字)</label>
+        <textarea id="cardFrontInput" rows="3" placeholder="輸入問題、提問或單字..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"></textarea>
+      </div>
+
+      <div>
+        <label class="text-xs text-stone-400 block mb-1">背面 (Back · 解答/定義/解釋)</label>
+        <textarea id="cardBackInput" rows="3" placeholder="輸入解答、定義、翻譯或說明..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"></textarea>
+      </div>
+
+      <div>
+        <label class="text-xs text-stone-400 block mb-1">標籤 Tags (選填，以半形逗號分隔)</label>
+        <input type="text" id="cardTagsInput" placeholder="例：名詞, 商務, 核心" class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeModal('cardModal')" class="flex-1 py-2.5 rounded-xl bg-stone-800 text-stone-300 font-medium text-xs hover:bg-stone-750 transition">取消</button>
+        <button onclick="saveCard()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition">儲存卡片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Import Deck / CSV / JSON -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-stone-900 border border-stone-800 rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <h3 class="text-base font-bold text-white">快速匯入牌組</h3>
+      <p class="text-xs text-stone-400">支援純文字或逗號分隔格式 (CSV)，每行一張卡片，格式為「正面,背面」。</p>
+      
+      <div>
+        <label class="text-xs text-stone-400 block mb-1">目標牌組名稱</label>
+        <input type="text" id="importDeckName" placeholder="新牌組名稱" class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+      </div>
+
+      <div>
+        <label class="text-xs text-stone-400 block mb-1">內容貼上 (正面,背面)</label>
+        <textarea id="importTextarea" rows="6" placeholder="Apple,蘋果
+Banana,香蕉
+Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:border-amber-500"></textarea>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeModal('importModal')" class="flex-1 py-2 rounded-xl bg-stone-800 text-stone-300 font-medium text-xs hover:bg-stone-750 transition">取消</button>
+        <button onclick="processQuickImport()" class="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition">確認匯入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Core Engine -->
+  <script>
+    // ==============================================
+    // 1. DATA STRUCTURE & DEFAULT SAMPLES
+    // ==============================================
+    const STORAGE_KEY = 'memoria_anki_data_v1';
+    
+    // Sample Starter Decks
+    const DEFAULT_DATA = {
+      decks: [
+        {
+          id: 'deck-vocab',
+          name: 'TOEIC & 高頻商務英語',
+          description: '職場必備高頻字彙與精確語感',
+          createdAt: Date.now()
+        },
+        {
+          id: 'deck-tech',
+          name: 'Web 核心觀念問答',
+          description: '現代前端與計算機基礎複習',
+          createdAt: Date.now()
+        }
+      ],
+      cards: [
+        {
+          id: 'c1',
+          deckId: 'deck-vocab',
+          front: 'Feasible',
+          back: 'adj. 可行的、行得通的\n\nIt is entirely feasible to complete the project before Friday.',
+          tags: ['TOEIC', '形容詞'],
+          repetitions: 0,
+          interval: 1,
+          easeFactor: 2.5,
+          nextReview: Date.now() - 1000, // Due immediately
+          lastReviewed: null
+        },
+        {
+          id: 'c2',
+          deckId: 'deck-vocab',
+          front: 'Discrepancy',
+          back: 'n. 差異、不一致\n\nThere is a slight discrepancy between the two financial reports.',
+          tags: ['商務', '名詞'],
+          repetitions: 0,
+          interval: 1,
+          easeFactor: 2.5,
+          nextReview: Date.now() - 1000,
+          lastReviewed: null
+        },
+        {
+          id: 'c3',
+          deckId: 'deck-vocab',
+          front: 'Pragmatic',
+          back: 'adj. 務實的、注重實效的\n\nWe need to take a pragmatic approach to solving this server bottleneck.',
+          tags: ['TOEIC', '思考'],
+          repetitions: 1,
+          interval: 3,
+          easeFactor: 2.5,
+          nextReview: Date.now() + 86400000 * 2,
+          lastReviewed: Date.now() - 86400000
+        },
+        {
+          id: 'c4',
+          deckId: 'deck-tech',
+          front: '什麼是 Progressive Web App (PWA)？',
+          back: '具備漸進增強特性的 Web 應用程式。透過 Service Worker 達成離線快取、Web App Manifest 實現獨立視窗安裝至手機主畫面，兼具網頁靈活度與原生 App 體驗。',
+          tags: ['Web', '架構'],
+          repetitions: 0,
+          interval: 1,
+          easeFactor: 2.5,
+          nextReview: Date.now() - 1000,
+          lastReviewed: null
+        },
+        {
+          id: 'c5',
+          deckId: 'deck-tech',
+          front: 'SM-2 間隔重複演算法的核心原理？',
+          back: '根據使用者每次回答的自評難易度（Again, Hard, Good, Easy），動態調整 Ease Factor（難度因子）與間隔天數（Interval）。回憶越困難則頻率越高，回憶越深刻則間隔指數級拉長。',
+          tags: ['演算法', '記憶'],
+          repetitions: 0,
+          interval: 1,
+          easeFactor: 2.5,
+          nextReview: Date.now() - 1000,
+          lastReviewed: null
+        }
+      ],
+      stats: {
+        totalReviews: 0,
+        streak: 1,
+        lastStudyDate: new Date().toISOString().slice(0, 10),
+        history: {} // 'YYYY-MM-DD': count
+      }
+    };
+
+    // Load or initialize state
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed && parsed.decks && parsed.cards) return parsed;
+        }
+      } catch (e) {
+        console.warn('Storage read error, using defaults', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Storage write error', e);
+      }
+    }
+
+    // ==============================================
+    // 2. SM-2 SPACED REPETITION ENGINE (Anki 演算法)
+    // ==============================================
+    /**
+     * Calculate next SM-2 interval
+     * Grade:
+     * 1: Again (忘記，重來)
+     * 2: Hard (困難)
+     * 3: Good (良好)
+     * 4: Easy (簡單)
+     */
+    function calculateSM2(card, grade) {
+      let repetitions = card.repetitions || 0;
+      let interval = card.interval || 1;
+      let easeFactor = card.easeFactor || 2.5;
+
+      if (grade === 1) { // Again
+        repetitions = 0;
+        interval = 1; // Due next day (or retry queue)
+        easeFactor = Math.max(1.3, easeFactor - 0.2);
+      } else if (grade === 2) { // Hard
+        interval = Math.max(1, Math.round(interval * 1.2));
+        easeFactor = Math.max(1.3, easeFactor - 0.15);
+      } else if (grade === 3) { // Good
+        if (repetitions === 0) {
+          interval = 1;
+        } else if (repetitions === 1) {
+          interval = 6;
+        } else {
+          interval = Math.round(interval * easeFactor);
+        }
+        repetitions += 1;
+      } else if (grade === 4) { // Easy
+        if (repetitions === 0) {
+          interval = 4;
+        } else if (repetitions === 1) {
+          interval = 8;
+        } else {
+          interval = Math.round(interval * easeFactor * 1.3);
+        }
+        repetitions += 1;
+        easeFactor += 0.15;
+      }
+
+      const nextReview = Date.now() + (interval * 24 * 60 * 60 * 1000);
+      return { repetitions, interval, easeFactor, nextReview, lastReviewed: Date.now() };
+    }
+
+    function previewInterval(card, grade) {
+      const res = calculateSM2(card, grade);
+      if (grade === 1) return '10 分';
+      if (res.interval === 1) return '1 天';
+      if (res.interval < 30) return `${res.interval} 天`;
+      return `${Math.round(res.interval / 30)} 個月`;
+    }
+
+    // ==============================================
+    // 3. NAVIGATION & ROUTING
+    // ==============================================
+    let currentView = 'decks';
+
+    function navigate(viewName) {
+      currentView = viewName;
+      
+      const views = ['viewDecks', 'viewStudy', 'viewCards', 'viewStats', 'viewSettings'];
+      views.forEach(v => {
+        const el = document.getElementById(v);
+        if (el) el.classList.add('hidden');
+      });
+
+      const tabs = ['tabDecks', 'tabCards', 'tabStats', 'tabSettings'];
+      tabs.forEach(t => {
+        const el = document.getElementById(t);
+        if (el) {
+          el.classList.remove('text-amber-400');
+          el.classList.add('text-stone-400');
+        }
+      });
+
+      if (viewName === 'decks') {
+        document.getElementById('viewDecks').classList.remove('hidden');
+        document.getElementById('tabDecks').classList.add('text-amber-400');
+        renderDecksOverview();
+      } else if (viewName === 'study') {
+        document.getElementById('viewStudy').classList.remove('hidden');
+      } else if (viewName === 'cards') {
+        document.getElementById('viewCards').classList.remove('hidden');
+        document.getElementById('tabCards').classList.add('text-amber-400');
+        renderCardManagerList();
+      } else if (viewName === 'stats') {
+        document.getElementById('viewStats').classList.remove('hidden');
+        document.getElementById('tabStats').classList.add('text-amber-400');
+        renderStats();
+      } else if (viewName === 'settings') {
+        document.getElementById('viewSettings').classList.remove('hidden');
+        document.getElementById('tabSettings').classList.add('text-amber-400');
+      }
+
+      window.scrollTo(0, 0);
+    }
+
+    // ==============================================
+    // 4. DECKS OVERVIEW LOGIC
+    // ==============================================
+    function renderDecksOverview() {
+      const container = document.getElementById('deckListContainer');
+      const now = Date.now();
+
+      let totalDue = 0;
+      let totalNew = 0;
+
+      container.innerHTML = '';
+
+      if (state.decks.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 border border-dashed border-stone-800 rounded-2xl p-6">
+            <p class="text-stone-400 text-sm">目前還沒有任何牌組</p>
+            <button onclick="openCreateDeckModal()" class="mt-3 text-xs bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold px-4 py-2 rounded-xl transition">
+              + 建立第一個牌組
+            </button>
+          </div>
+        `;
+      } else {
+        state.decks.forEach(deck => {
+          const deckCards = state.cards.filter(c => c.deckId === deck.id);
+          const dueCards = deckCards.filter(c => (!c.repetitions || c.repetitions === 0 || c.nextReview <= now));
+          const newCards = deckCards.filter(c => (!c.repetitions || c.repetitions === 0));
+
+          totalDue += dueCards.length;
+          totalNew += newCards.length;
+
+          const cardEl = document.createElement('div');
+          cardEl.className = 'group bg-stone-900 border border-stone-800 hover:border-stone-700/80 rounded-2xl p-4 sm:p-5 transition shadow-sm flex flex-col justify-between';
+          cardEl.innerHTML = `
+            <div class="flex justify-between items-start">
+              <div class="cursor-pointer flex-1 pr-2" onclick="startStudy('${deck.id}')">
+                <h4 class="text-base font-bold text-white group-hover:text-amber-400 transition">${escapeHtml(deck.name)}</h4>
+                <p class="text-xs text-stone-400 mt-1 line-clamp-1">${escapeHtml(deck.description || '無描述備註')}</p>
+              </div>
+              <div class="flex items-center space-x-1">
+                <button onclick="editDeck('${deck.id}')" title="編輯牌組" class="text-stone-500 hover:text-stone-300 p-1.5 rounded-lg hover:bg-stone-800 transition text-xs">
+                  ✏️
+                </button>
+                <button onclick="deleteDeck('${deck.id}')" title="刪除牌組" class="text-stone-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-stone-800 transition text-xs">
+                  🗑️
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-stone-800/80 flex items-center justify-between">
+              <div class="flex items-center space-x-3 text-xs font-mono">
+                <span class="flex items-center gap-1 text-red-400" title="今日待複習">
+                  <span class="w-2 h-2 rounded-full bg-red-400 inline-block"></span>
+                  <strong>${dueCards.length}</strong> 複習
+                </span>
+                <span class="flex items-center gap-1 text-amber-400" title="全新卡片">
+                  <span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+                  <strong>${newCards.length}</strong> 新卡
+                </span>
+                <span class="text-stone-500 text-[11px]">總計 ${deckCards.length} 張</span>
+              </div>
+
+              <button onclick="startStudy('${deck.id}')" class="text-xs px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1 ${
+                dueCards.length > 0 
+                  ? 'bg-amber-500 hover:bg-amber-600 text-stone-950 shadow-sm shadow-amber-500/20' 
+                  : 'bg-stone-800 text-stone-400 hover:text-white'
+              }">
+                ${dueCards.length > 0 ? '▶ 開始學習' : '瀏覽學習'}
+              </button>
+            </div>
+          `;
+          container.appendChild(cardEl);
+        });
+      }
+
+      // Update counters
+      document.getElementById('totalDueCount').innerText = totalDue;
+      document.getElementById('totalNewCount').innerText = totalNew;
+
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const todayStudied = (state.stats && state.stats.history && state.stats.history[todayKey]) || 0;
+      document.getElementById('totalStudiedToday').innerText = todayStudied;
+      document.getElementById('streakCount').innerText = state.stats?.streak || 1;
+    }
+
+    // ==============================================
+    // 5. STUDY & REVIEW SESSION ENGINE
+    // ==============================================
+    let studyQueue = [];
+    let currentStudyIndex = 0;
+    let currentDeckId = null;
+    let isFlipped = false;
+
+    function startStudy(deckId) {
+      currentDeckId = deckId;
+      const targetDeck = state.decks.find(d => d.id === deckId);
+      if (!targetDeck) return;
+
+      const now = Date.now();
+      const allDeckCards = state.cards.filter(c => c.deckId === deckId);
+
+      // Prioritize: 1) Overdue reviews, 2) New cards (repetitions == 0)
+      const dueCards = allDeckCards.filter(c => c.nextReview <= now || !c.repetitions || c.repetitions === 0);
+
+      if (dueCards.length === 0) {
+        if (confirm(`「${targetDeck.name}」目前沒有今日到期的卡片！是否要將該牌組的所有 ${allDeckCards.length} 張卡片納入提前複習？`)) {
+          studyQueue = [...allDeckCards];
+        } else {
+          return;
+        }
+      } else {
+        studyQueue = [...dueCards];
+      }
+
+      // Shuffle slightly for varied recall
+      studyQueue.sort(() => Math.random() - 0.5);
+
+      currentStudyIndex = 0;
+      document.getElementById('studyDeckName').innerText = targetDeck.name;
+      navigate('study');
+      loadCardInSession();
+    }
+
+    function loadCardInSession() {
+      if (currentStudyIndex >= studyQueue.length) {
+        finishStudySession();
+        return;
+      }
+
+      const card = studyQueue[currentStudyIndex];
+      isFlipped = false;
+
+      // Update progress
+      document.getElementById('studyCurrentIdx').innerText = currentStudyIndex + 1;
+      document.getElementById('studyTotalCount').innerText = studyQueue.length;
+      const pct = Math.round(((currentStudyIndex) / studyQueue.length) * 100);
+      document.getElementById('studyProgressBar').style.width = `${pct}%`;
+
+      // Fill card contents
+      document.getElementById('cardFrontText').innerText = card.front;
+      document.getElementById('cardBackText').innerText = card.back.split('\n\n')[0] || card.back;
+      
+      const extra = card.back.split('\n\n').slice(1).join('\n\n');
+      const extraEl = document.getElementById('cardExtraNotes');
+      if (extra) {
+        extraEl.innerText = extra;
+        extraEl.classList.remove('hidden');
+      } else {
+        extraEl.classList.add('hidden');
+      }
+
+      document.getElementById('cardTagsPill').innerText = (card.tags && card.tags.length) ? card.tags.map(t => `#${t}`).join(' ') : '';
+
+      // Reset flip visual state
+      document.getElementById('flashcardBox').classList.remove('card-flipped');
+      document.getElementById('flipActionRow').classList.remove('hidden');
+      document.getElementById('rateActionRow').classList.add('hidden');
+
+      // Update intervals on buttons preview
+      document.getElementById('timeAgain').innerText = previewInterval(card, 1);
+      document.getElementById('timeHard').innerText = previewInterval(card, 2);
+      document.getElementById('timeGood').innerText = previewInterval(card, 3);
+      document.getElementById('timeEasy').innerText = previewInterval(card, 4);
+    }
+
+    function flipCurrentCard() {
+      if (isFlipped) return;
+      isFlipped = true;
+
+      // Haptic feedback if supported on mobile
+      if (navigator.vibrate) {
+        try { navigator.vibrate(12); } catch (e) {}
+      }
+
+      document.getElementById('flashcardBox').classList.add('card-flipped');
+      document.getElementById('flipActionRow').classList.add('hidden');
+      document.getElementById('rateActionRow').classList.remove('hidden');
+    }
+
+    function rateCard(grade) {
+      if (currentStudyIndex >= studyQueue.length) return;
+      const card = studyQueue[currentStudyIndex];
+
+      // Haptic feedback
+      if (navigator.vibrate) {
+        try { navigator.vibrate(20); } catch (e) {}
+      }
+
+      // Update SM-2 in global cards
+      const targetCard = state.cards.find(c => c.id === card.id);
+      if (targetCard) {
+        const result = calculateSM2(targetCard, grade);
+        Object.assign(targetCard, result);
+      }
+
+      // Record daily stats
+      recordDailyReview();
+
+      // If Again (grade 1), re-append to end of session queue to review again today!
+      if (grade === 1) {
+        studyQueue.push(card);
+      }
+
+      currentStudyIndex++;
+      saveState();
+      loadCardInSession();
+    }
+
+    function exitStudy() {
+      if (confirm('確定要結束本次複習並返回牌組清單嗎？')) {
+        navigate('decks');
+      }
+    }
+
+    function finishStudySession() {
+      // 100% progress
+      document.getElementById('studyProgressBar').style.width = '100%';
+      alert('🎉 太棒了！你已經完成本次牌組的全部複習！持續保持記憶曲線！');
+      navigate('decks');
+    }
+
+    function recordDailyReview() {
+      const today = new Date().toISOString().slice(0, 10);
+      if (!state.stats) {
+        state.stats = { totalReviews: 0, streak: 1, lastStudyDate: today, history: {} };
+      }
+      state.stats.totalReviews = (state.stats.totalReviews || 0) + 1;
+      state.stats.history = state.stats.history || {};
+      state.stats.history[today] = (state.stats.history[today] || 0) + 1;
+
+      // Streak calculation
+      if (state.stats.lastStudyDate !== today) {
+        const last = new Date(state.stats.lastStudyDate);
+        const cur = new Date(today);
+        const diffDays = Math.round((cur - last) / (1000 * 60 * 60 * 24));
+        if (diffDays === 1) {
+          state.stats.streak = (state.stats.streak || 0) + 1;
+        } else if (diffDays > 1) {
+          state.stats.streak = 1;
+        }
+        state.stats.lastStudyDate = today;
+      }
+    }
+
+    // Keyboard Shortcuts for Desktop Reviewing
+    window.addEventListener('keydown', (e) => {
+      if (currentView !== 'study') return;
+      
+      // If typing in input or modal, ignore
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!isFlipped) flipCurrentCard();
+      } else if (isFlipped) {
+        if (e.key === '1') rateCard(1);
+        else if (e.key === '2') rateCard(2);
+        else if (e.key === '3') rateCard(3);
+        else if (e.key === '4') rateCard(4);
+      }
+    });
+
+    // ==============================================
+    // 6. CARD MANAGER & BROWSER
+    // ==============================================
+    function renderCardManagerList() {
+      const container = document.getElementById('cardManagerList');
+      const query = (document.getElementById('cardSearchInput').value || '').toLowerCase().trim();
+      const filterDeckId = document.getElementById('cardDeckFilter').value;
+
+      // Populate filter dropdown
+      const filterSelect = document.getElementById('cardDeckFilter');
+      const curSelected = filterSelect.value;
+      filterSelect.innerHTML = '<option value="all">所有牌組</option>';
+      state.decks.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.innerText = d.name;
+        if (d.id === curSelected) opt.selected = true;
+        filterSelect.appendChild(opt);
+      });
+
+      let list = state.cards.filter(c => {
+        if (filterDeckId !== 'all' && c.deckId !== filterDeckId) return false;
+        if (!query) return true;
+        const f = (c.front || '').toLowerCase();
+        const b = (c.back || '').toLowerCase();
+        const t = (c.tags || []).join(' ').toLowerCase();
+        return f.includes(query) || b.includes(query) || t.includes(query);
+      });
+
+      container.innerHTML = '';
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 border border-dashed border-stone-800 rounded-2xl p-6 text-stone-500 text-xs">
+            查無相符卡片
+          </div>
+        `;
+        return;
+      }
+
+      list.forEach(c => {
+        const deck = state.decks.find(d => d.id === c.deckId) || { name: '未知牌組' };
+        const el = document.createElement('div');
+        el.className = 'bg-stone-900 border border-stone-800 rounded-xl p-3.5 flex justify-between items-start hover:border-stone-700 transition';
+        el.innerHTML = `
+          <div class="space-y-1 flex-1 pr-3">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-stone-800 text-stone-300">${escapeHtml(deck.name)}</span>
+              <span class="text-[10px] font-mono text-stone-500">間隔: ${c.interval || 1}天 · 因子: ${Number(c.easeFactor || 2.5).toFixed(2)}</span>
+            </div>
+            <p class="text-sm font-semibold text-white">${escapeHtml(c.front)}</p>
+            <p class="text-xs text-stone-400 line-clamp-2">${escapeHtml(c.back)}</p>
+          </div>
+          <div class="flex items-center space-x-1 shrink-0">
+            <button onclick="editCard('${c.id}')" class="p-1.5 text-stone-400 hover:text-white rounded-lg hover:bg-stone-800 text-xs">✏️</button>
+            <button onclick="deleteCard('${c.id}')" class="p-1.5 text-stone-400 hover:text-red-400 rounded-lg hover:bg-stone-800 text-xs">🗑️</button>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+    }
+
+    // ==============================================
+    // 7. STATS DASHBOARD
+    // ==============================================
+    function renderStats() {
+      const now = Date.now();
+      const total = state.cards.length;
+
+      let mature = 0;
+      let learning = 0;
+      let newCount = 0;
+
+      state.cards.forEach(c => {
+        if (!c.repetitions || c.repetitions === 0) {
+          newCount++;
+        } else if (c.interval >= 21) {
+          mature++;
+        } else {
+          learning++;
+        }
+      });
+
+      document.getElementById('statTotalReviews').innerText = state.stats?.totalReviews || 0;
+      document.getElementById('statStreakDays').innerHTML = `${state.stats?.streak || 1} <span class="text-xs text-stone-400">天</span>`;
+
+      document.getElementById('statMatureCount').innerText = `${mature} 張 (${total > 0 ? Math.round(mature / total * 100) : 0}%)`;
+      document.getElementById('statLearningCount').innerText = `${learning} 張 (${total > 0 ? Math.round(learning / total * 100) : 0}%)`;
+      document.getElementById('statNewCount').innerText = `${newCount} 張 (${total > 0 ? Math.round(newCount / total * 100) : 0}%)`;
+
+      document.getElementById('statMatureBar').style.width = `${total > 0 ? (mature / total * 100) : 0}%`;
+      document.getElementById('statLearningBar').style.width = `${total > 0 ? (learning / total * 100) : 0}%`;
+      document.getElementById('statNewBar').style.width = `${total > 0 ? (newCount / total * 100) : 0}%`;
+    }
+
+    // ==============================================
+    // 8. CRUD MODALS (Decks & Cards)
+    // ==============================================
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function openCreateDeckModal() {
+      document.getElementById('deckModalTitle').innerText = '建立新牌組';
+      document.getElementById('editDeckId').value = '';
+      document.getElementById('deckNameInput').value = '';
+      document.getElementById('deckDescInput').value = '';
+      openModal('deckModal');
+    }
+
+    function editDeck(deckId) {
+      const deck = state.decks.find(d => d.id === deckId);
+      if (!deck) return;
+      document.getElementById('deckModalTitle').innerText = '編輯牌組';
+      document.getElementById('editDeckId').value = deck.id;
+      document.getElementById('deckNameInput').value = deck.name;
+      document.getElementById('deckDescInput').value = deck.description || '';
+      openModal('deckModal');
+    }
+
+    function saveDeck() {
+      const name = document.getElementById('deckNameInput').value.trim();
+      const desc = document.getElementById('deckDescInput').value.trim();
+      const editId = document.getElementById('editDeckId').value;
+
+      if (!name) {
+        alert('請輸入牌組名稱');
+        return;
+      }
+
+      if (editId) {
+        const deck = state.decks.find(d => d.id === editId);
+        if (deck) {
+          deck.name = name;
+          deck.description = desc;
+        }
+      } else {
+        state.decks.push({
+          id: 'deck_' + Date.now(),
+          name,
+          description: desc,
+          createdAt: Date.now()
+        });
+      }
+
+      saveState();
+      closeModal('deckModal');
+      renderDecksOverview();
+    }
+
+    function deleteDeck(deckId) {
+      const deck = state.decks.find(d => d.id === deckId);
+      if (!deck) return;
+      if (confirm(`確定要刪除「${deck.name}」以及其中的所有記憶卡片嗎？此動作無法復原。`)) {
+        state.decks = state.decks.filter(d => d.id !== deckId);
+        state.cards = state.cards.filter(c => c.deckId !== deckId);
+        saveState();
+        renderDecksOverview();
+      }
+    }
+
+    function openCardModal(cardId = null) {
+      const deckSelect = document.getElementById('cardDeckSelect');
+      deckSelect.innerHTML = '';
+      state.decks.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.innerText = d.name;
+        deckSelect.appendChild(opt);
+      });
+
+      if (cardId) {
+        const card = state.cards.find(c => c.id === cardId);
+        if (!card) return;
+        document.getElementById('cardModalTitle').innerText = '編輯卡片';
+        document.getElementById('editCardId').value = card.id;
+        document.getElementById('cardDeckSelect').value = card.deckId;
+        document.getElementById('cardFrontInput').value = card.front;
+        document.getElementById('cardBackInput').value = card.back;
+        document.getElementById('cardTagsInput').value = (card.tags || []).join(', ');
+      } else {
+        document.getElementById('cardModalTitle').innerText = '新增記憶卡片';
+        document.getElementById('editCardId').value = '';
+        document.getElementById('cardFrontInput').value = '';
+        document.getElementById('cardBackInput').value = '';
+        document.getElementById('cardTagsInput').value = '';
+      }
+      openModal('cardModal');
+    }
+
+    function editCard(cardId) {
+      openCardModal(cardId);
+    }
+
+    function saveCard() {
+      const deckId = document.getElementById('cardDeckSelect').value;
+      const front = document.getElementById('cardFrontInput').value.trim();
+      const back = document.getElementById('cardBackInput').value.trim();
+      const tagsStr = document.getElementById('cardTagsInput').value.trim();
+      const editId = document.getElementById('editCardId').value;
+
+      if (!front || !back) {
+        alert('正面與背面均為必填欄位');
+        return;
+      }
+
+      const tags = tagsStr ? tagsStr.split(',').map(s => s.trim()).filter(Boolean) : [];
+
+      if (editId) {
+        const c = state.cards.find(item => item.id === editId);
+        if (c) {
+          c.deckId = deckId;
+          c.front = front;
+          c.back = back;
+          c.tags = tags;
+        }
+      } else {
+        state.cards.push({
+          id: 'card_' + Date.now(),
+          deckId,
+          front,
+          back,
+          tags,
+          repetitions: 0,
+          interval: 1,
+          easeFactor: 2.5,
+          nextReview: Date.now() - 1000,
+          lastReviewed: null
+        });
+      }
+
+      saveState();
+      closeModal('cardModal');
+      if (currentView === 'cards') renderCardManagerList();
+      else renderDecksOverview();
+    }
+
+    function deleteCard(cardId) {
+      if (confirm('確定要刪除這張卡片嗎？')) {
+        state.cards = state.cards.filter(c => c.id !== cardId);
+        saveState();
+        renderCardManagerList();
+      }
+    }
+
+    // Quick Import (CSV format)
+    function openImportModal() {
+      document.getElementById('importDeckName').value = '匯入題庫 ' + new Date().toLocaleDateString();
+      document.getElementById('importTextarea').value = '';
+      openModal('importModal');
+    }
+
+    function processQuickImport() {
+      const deckName = document.getElementById('importDeckName').value.trim() || '快速匯入牌組';
+      const rawText = document.getElementById('importTextarea').value.trim();
+
+      if (!rawText) {
+        alert('請填寫匯入內容');
+        return;
+      }
+
+      const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
+      const newDeckId = 'deck_' + Date.now();
+      
+      const newCards = [];
+      lines.forEach((line, idx) => {
+        let front = '';
+        let back = '';
+        if (line.includes(',')) {
+          const parts = line.split(',');
+          front = parts[0].trim();
+          back = parts.slice(1).join(',').trim();
+        } else if (line.includes('\t')) {
+          const parts = line.split('\t');
+          front = parts[0].trim();
+          back = parts.slice(1).join('\t').trim();
+        } else {
+          front = line;
+          back = '（無解答）';
+        }
+
+        if (front) {
+          newCards.push({
+            id: 'import_' + Date.now() + '_' + idx,
+            deckId: newDeckId,
+            front,
+            back,
+            tags: ['匯入'],
+            repetitions: 0,
+            interval: 1,
+            easeFactor: 2.5,
+            nextReview: Date.now() - 1000,
+            lastReviewed: null
+          });
+        }
+      });
+
+      if (newCards.length === 0) {
+        alert('未能解析出有效的卡片資料');
+        return;
+      }
+
+      state.decks.push({
+        id: newDeckId,
+        name: deckName,
+        description: `於 ${new Date().toLocaleDateString()} 快速匯入`,
+        createdAt: Date.now()
+      });
+
+      state.cards.push(...newCards);
+      saveState();
+      closeModal('importModal');
+      alert(`🎉 成功建立牌組「${deckName}」並匯入 ${newCards.length} 張記憶卡！`);
+      renderDecksOverview();
+    }
+
+    // ==============================================
+    // 9. BACKUP & RESET
+    // ==============================================
+    function exportFullBackup() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+      const a = document.createElement('a');
+      a.setAttribute("href", dataStr);
+      a.setAttribute("download", `memoria_anki_backup_${new Date().toISOString().slice(0,10)}.json`);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function importFullBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const imported = JSON.parse(event.target.result);
+          if (imported.decks && imported.cards) {
+            state = imported;
+            saveState();
+            alert('🎉 備份還原成功！');
+            navigate('decks');
+          } else {
+            alert('檔案格式錯誤：缺少 decks 或 cards 節點');
+          }
+        } catch (err) {
+          alert('讀取失敗，請確認檔案是否為標準 JSON 格式');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetToSampleDecks() {
+      if (confirm('確定要重設為預設精選範例牌組嗎？現有資料將會被取代。')) {
+        state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        saveState();
+        alert('已重設為預設範例題庫！');
+        navigate('decks');
+      }
+    }
+
+    function clearAllData() {
+      if (confirm('⚠️ 警告：這將會清除您所有的牌組與複習進度！確定要清空嗎？')) {
+        state = { decks: [], cards: [], stats: { totalReviews: 0, streak: 1, lastStudyDate: '', history: {} } };
+        saveState();
+        alert('所有資料已清空');
+        navigate('decks');
+      }
+    }
+
+    // ==============================================
+    // 10. PWA SERVICE WORKER & INSTALL LOGIC
+    // ==============================================
+    let deferredPrompt = null;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          console.log('[PWA] Service Worker registered successfully', reg.scope);
+        }).catch((err) => {
+          console.warn('[PWA] Service Worker registration failed', err);
+        });
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const banner = document.getElementById('installBanner');
+      if (banner) banner.classList.remove('hidden');
+    });
+
+    document.getElementById('btnInstallPwa')?.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        console.log('[PWA] User response:', outcome);
+        deferredPrompt = null;
+        document.getElementById('installBanner')?.classList.add('hidden');
+      } else {
+        // If iOS or already installed
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS) {
+          document.getElementById('iosModal')?.classList.remove('hidden');
+        } else {
+          alert('提示：請使用瀏覽器選單中的「加到主畫面」或「安裝應用程式」');
+        }
+      }
+    });
+
+    document.getElementById('btnCloseBanner')?.addEventListener('click', () => {
+      document.getElementById('installBanner')?.classList.add('hidden');
+    });
+
+    // Theme toggle
+    const themeBtn = document.getElementById('btnThemeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    let isDark = true;
+    themeBtn?.addEventListener('click', () => {
+      isDark = !isDark;
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        themeIcon.innerText = '🌙';
+      } else {
+        document.documentElement.classList.remove('dark');
+        themeIcon.innerText = '☀️';
+      }
+    });
+
+    // Helper: Escape HTML
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Initialize App
+    document.addEventListener('DOMContentLoaded', () => {
+      renderDecksOverview();
+    });
+  </script>
+</body>
+</html>
