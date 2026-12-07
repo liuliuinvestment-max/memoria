@@ -1010,7 +1010,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       stats: {
         totalReviews: 0,
         streak: 1,
-        lastStudyDate: new Date().toISOString().slice(0, 10),
+        lastStudyDate: localDateKey(),
         history: {}
       },
       deleted: {},
@@ -1606,9 +1606,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       document.getElementById('totalDueCount').innerText = totalDue;
       document.getElementById('totalNewCount').innerText = totalNew;
 
-      const todayKey = new Date().toISOString().slice(0, 10);
-      const todayStudied = (state.stats && state.stats.history && state.stats.history[todayKey]) || 0;
-      document.getElementById('totalStudiedToday').innerText = todayStudied;
+      document.getElementById('totalStudiedToday').innerText = countStudiedToday();
       document.getElementById('streakCount').innerText = state.stats?.streak || 1;
     }
 
@@ -1809,8 +1807,21 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       navigate('decks');
     }
 
+    // 本地時區的日期字串（避免台灣早上 8 點前被算成前一天）
+    function localDateKey(d) {
+      d = d || new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    // 今天複習過的「不重複卡片數」（同一張卡按 5 次「重來」只算 1 張）
+    function countStudiedToday() {
+      const t = new Date(); t.setHours(0, 0, 0, 0);
+      const start = t.getTime();
+      return state.cards.filter(c => c.lastReviewed && c.lastReviewed >= start).length;
+    }
+
     function recordDailyReview() {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localDateKey();
       if (!state.stats) {
         state.stats = { totalReviews: 0, streak: 1, lastStudyDate: today, history: {} };
       }
@@ -2406,7 +2417,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     // 12b. APP VERSION & UPDATE CHECK
     // ==============================================
     // ⚠️ 發佈新版時：請同步修改此處與 sw.js 內的 APP_VERSION
-    const APP_VERSION = '1.5.0';
+    const APP_VERSION = '1.5.1';
     let updateInfo = { latest: null, available: false, lastChecked: null, error: null };
     let swRegistration = null;
     let isUpdating = false;
