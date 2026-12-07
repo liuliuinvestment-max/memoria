@@ -61,7 +61,6 @@
       user-select: none;
     }
 
-    /* Custom Scrollbar */
     ::-webkit-scrollbar {
       width: 4px;
       height: 4px;
@@ -105,6 +104,15 @@
     .grain-overlay {
       background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
       background-size: 24px 24px;
+    }
+
+    /* Pulse animation for pronunciation */
+    @keyframes soundwave {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+    }
+    .sound-active {
+      animation: soundwave 0.4s ease-in-out;
     }
   </style>
 </head>
@@ -161,7 +169,7 @@
             Memoria
             <span class="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-medium">SRS</span>
           </h1>
-          <p class="text-[11px] text-stone-400">間隔重複記憶</p>
+          <p class="text-[11px] text-stone-400">間隔重複記憶 · 智慧單字自動建構</p>
         </div>
       </div>
 
@@ -220,8 +228,8 @@
         <div class="flex items-center justify-between pt-1">
           <h3 class="text-sm font-bold uppercase tracking-wider text-stone-400">我的牌組 (Decks)</h3>
           <div class="flex items-center space-x-2">
-            <button onclick="openImportModal()" class="text-xs px-2.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-850 border border-stone-800 text-stone-300 transition">
-              匯入
+            <button onclick="openImportModal()" class="text-xs px-2.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-850 border border-stone-800 text-stone-300 transition flex items-center gap-1">
+              <span>⚡</span> 批量匯入
             </button>
             <button onclick="openCreateDeckModal()" class="text-xs px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold transition flex items-center gap-1 shadow-sm">
               <span>+</span> 新增牌組
@@ -261,41 +269,57 @@
 
         <!-- Card Container (Flip Card) -->
         <div class="flex-1 my-4 flex flex-col justify-center perspective-1000">
-          <div id="flashcardBox" onclick="flipCurrentCard()" class="w-full h-80 sm:h-96 cursor-pointer select-none">
+          <div id="flashcardBox" onclick="handleCardClick(event)" class="w-full h-80 sm:h-96 cursor-pointer select-none">
             <div class="card-inner">
               
               <!-- Front Side -->
-              <div class="card-front bg-stone-900 border border-stone-800 p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
+              <div class="card-front bg-stone-900 border border-stone-800 p-6 sm:p-8 flex flex-col justify-between shadow-2xl relative">
                 <div class="flex justify-between items-center text-xs text-stone-500 font-mono">
                   <span id="cardCategoryPill" class="px-2 py-0.5 rounded bg-stone-800 text-stone-300 uppercase">問題 (Front)</span>
                   <span class="flex items-center gap-1 text-[11px]">👆 點擊卡片翻面</span>
                 </div>
                 
-                <div class="my-auto overflow-y-auto max-h-48 px-2">
-                  <p id="cardFrontText" class="text-2xl sm:text-3xl font-serif text-white font-medium tracking-wide leading-relaxed">
-                    Ephemeral
-                  </p>
+                <div class="my-auto overflow-y-auto max-h-48 px-2 flex flex-col items-center justify-center text-center">
+                  <div class="flex items-center justify-center gap-2.5">
+                    <p id="cardFrontText" class="text-2xl sm:text-3xl font-serif text-white font-medium tracking-wide leading-relaxed">
+                      Ephemeral
+                    </p>
+                    <!-- Audio Pronounce Button on Front -->
+                    <button id="btnStudyPronounceFront" onclick="event.stopPropagation(); playCurrentStudyPronounce();" class="p-2.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 transition shadow-sm active:scale-95" title="播放發音">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                      </svg>
+                    </button>
+                  </div>
+                  <!-- Optional Phonetic display -->
+                  <p id="cardPhoneticText" class="text-xs sm:text-sm font-mono text-amber-400/80 mt-1">/ɪˈfem.ər.əl/</p>
                 </div>
 
                 <div class="text-center text-xs text-stone-500 flex justify-center items-center gap-2">
-                  <span>快捷鍵: <kbd class="px-1.5 py-0.5 bg-stone-800 rounded text-stone-400 font-mono">Space</kbd> 顯示答案</span>
+                  <span>快捷鍵: <kbd class="px-1.5 py-0.5 bg-stone-800 rounded text-stone-400 font-mono">Space</kbd> 顯示答案 · <kbd class="px-1.5 py-0.5 bg-stone-800 rounded text-stone-400 font-mono">R</kbd> 發音</span>
                 </div>
               </div>
 
               <!-- Back Side -->
-              <div class="card-back bg-stone-900 border border-amber-600/30 p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
+              <div class="card-back bg-stone-900 border border-amber-600/30 p-6 sm:p-8 flex flex-col justify-between shadow-2xl text-left">
                 <div class="flex justify-between items-center text-xs text-amber-400 font-mono">
-                  <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 uppercase">解答 (Back)</span>
-                  <span id="cardTagsPill" class="text-[11px] text-stone-400">#GRE #Vocabulary</span>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 uppercase">解答 (Back)</span>
+                    <button id="btnStudyPronounceBack" onclick="event.stopPropagation(); playCurrentStudyPronounce();" class="p-1.5 rounded-lg bg-stone-800 text-amber-400 hover:text-amber-300 transition" title="重播發音">
+                      🔊 朗讀
+                    </button>
+                  </div>
+                  <span id="cardTagsPill" class="text-[11px] text-stone-400">#形容詞</span>
                 </div>
 
-                <div class="my-auto overflow-y-auto max-h-48 px-2 space-y-3">
-                  <p id="cardBackText" class="text-xl sm:text-2xl font-serif text-amber-200 font-medium tracking-wide">
-                    短暫的、轉瞬即逝的 (Lasting for a very short time)
+                <div class="my-auto overflow-y-auto max-h-48 px-1 space-y-3">
+                  <p id="cardBackText" class="text-lg sm:text-xl font-serif text-amber-200 font-medium tracking-wide leading-relaxed">
+                    【形容詞】 短暫的、轉瞬即逝的
                   </p>
-                  <p id="cardExtraNotes" class="text-xs sm:text-sm text-stone-400 leading-relaxed italic border-t border-stone-800 pt-2">
-                    例句：Fame in the digital age is increasingly ephemeral.
-                  </p>
+                  <div id="cardExtraNotes" class="text-xs sm:text-sm text-stone-300 leading-relaxed border-t border-stone-800/90 pt-2.5 space-y-1">
+                    <p class="font-mono text-amber-400/90 text-xs">例句：Fame in the digital age is increasingly ephemeral.</p>
+                    <p class="text-stone-400 text-xs">翻譯：數位時代的名氣越來越短暫。</p>
+                  </div>
                 </div>
 
                 <div class="text-center text-[11px] text-stone-500">
@@ -369,7 +393,7 @@
 
         <!-- Filter & Search Bar -->
         <div class="flex gap-2">
-          <input type="text" id="cardSearchInput" oninput="renderCardManagerList()" placeholder="搜尋正面、背面或標籤..." class="flex-1 bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-amber-500 transition">
+          <input type="text" id="cardSearchInput" oninput="renderCardManagerList()" placeholder="搜尋單字、中文或例句..." class="flex-1 bg-stone-900 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-amber-500 transition">
           <select id="cardDeckFilter" onchange="renderCardManagerList()" class="bg-stone-900 border border-stone-800 rounded-xl px-3 py-2 text-xs text-stone-300 focus:outline-none focus:border-amber-500">
             <option value="all">所有牌組</option>
           </select>
@@ -449,7 +473,7 @@
             <span>💡</span> 艾賓浩斯間隔重複理論
           </p>
           <p>
-            大腦遺忘的速度在記憶形成初期最快。透過在「即將忘記的關鍵節點」進行主動回想（Active Recall），大腦的神經突觸連結將以幾何級數強化，省下 80% 無效重複背誦時間。
+            大腦遺忘的速度在記憶形成初期最快。透過在「即將忘記的關鍵節點」進行主動回想（Active Recall），搭配「發音音訊」與「例句情境」，能同時刺激視覺、聽覺與語境記憶神經網絡。
           </p>
         </div>
 
@@ -460,12 +484,47 @@
       <!-- ============================================== -->
       <section id="viewSettings" class="hidden space-y-5">
         
-        <h2 class="text-lg font-bold text-white">系統設定與資料安全</h2>
+        <h2 class="text-lg font-bold text-white">系統設定與語音</h2>
 
+        <!-- Pronunciation Settings -->
+        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-4">
+          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-amber-500">🔊 智慧發音設定</h3>
+          
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm font-semibold text-white">翻出卡片時自動播放發音</p>
+              <p class="text-xs text-stone-400">進入複習時自動讀出單字，強化聽覺記憶</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="settingAutoPronounce" onchange="toggleAutoPronounce(this.checked)" class="sr-only peer">
+              <div class="w-11 h-6 bg-stone-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+            </label>
+          </div>
+
+          <div class="pt-2 border-t border-stone-800/80 flex items-center justify-between">
+            <div>
+              <p class="text-sm font-semibold text-white">朗讀語速</p>
+              <p class="text-xs text-stone-400">建議初學者使用 0.8x 慢速聽清音節</p>
+            </div>
+            <select id="settingSpeechRate" onchange="changeSpeechRate(this.value)" class="bg-stone-950 border border-stone-800 rounded-xl px-3 py-1.5 text-xs text-stone-200">
+              <option value="0.75">0.75x 慢速</option>
+              <option value="0.9" selected>0.9x 推薦 (清晰)</option>
+              <option value="1.0">1.0x 正常速度</option>
+            </select>
+          </div>
+
+          <div class="pt-2">
+            <button onclick="testPronunciation()" class="text-xs px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-750 text-amber-400 border border-stone-700 transition flex items-center gap-1.5">
+              <span>🔊</span> 測試發音效果 ("serendipity")
+            </button>
+          </div>
+        </div>
+
+        <!-- Backup & Data -->
         <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-4">
           <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-amber-500">資料備份與搬移</h3>
           <p class="text-xs text-stone-400 leading-relaxed">
-            所有資料完全保存在手機的本機儲存空間（Local Storage），不會上傳至任何第三方伺服器，完全保護隱私。建議定期匯出備份檔。
+            所有資料完全保存在手機的本機儲存空間（Local Storage），不會上傳至任何伺服器。建議定期匯出備份檔。
           </p>
           <div class="flex flex-col sm:flex-row gap-2 pt-1">
             <button onclick="exportFullBackup()" class="flex-1 py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-stone-750 text-white font-medium text-xs transition border border-stone-700 flex items-center justify-center gap-2">
@@ -475,26 +534,6 @@
               <span>📂</span> 匯入備份還原
               <input type="file" id="backupFileInput" onchange="importFullBackup(event)" class="hidden" accept=".json">
             </label>
-          </div>
-        </div>
-
-        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-4">
-          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-stone-400">安裝至手機指南</h3>
-          <div class="space-y-2 text-xs text-stone-300">
-            <div class="flex items-start gap-2">
-              <span class="text-base leading-none">🍎</span>
-              <div>
-                <strong class="text-white">iOS (iPhone/iPad):</strong>
-                <p class="text-stone-400 mt-0.5">以 Safari 開啟本頁，點擊底部分享按鈕 ➔ 選擇「加入主畫面」。</p>
-              </div>
-            </div>
-            <div class="flex items-start gap-2 pt-2 border-t border-stone-800">
-              <span class="text-base leading-none">🤖</span>
-              <div>
-                <strong class="text-white">Android:</strong>
-                <p class="text-stone-400 mt-0.5">以 Chrome 開啟本頁，點擊右上角三點選單 ➔ 選擇「安裝應用程式」或「加到主畫面」。</p>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -547,7 +586,7 @@
   </nav>
 
   <!-- ============================================== -->
-  <!-- MODALS: Add Deck, Add Card, Import Deck -->
+  <!-- MODALS: Add Deck, Add Card (with Auto Engine), Import Deck -->
   <!-- ============================================== -->
 
   <!-- Modal: Create / Edit Deck -->
@@ -557,7 +596,7 @@
       <input type="hidden" id="editDeckId" value="">
       <div>
         <label class="text-xs text-stone-400 block mb-1">牌組名稱</label>
-        <input type="text" id="deckNameInput" placeholder="例如：日語日常會話、GRE 單字..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+        <input type="text" id="deckNameInput" placeholder="例如：多益必考單字、GRE 核心彙編..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
       </div>
       <div>
         <label class="text-xs text-stone-400 block mb-1">說明備註 (選填)</label>
@@ -570,61 +609,143 @@
     </div>
   </div>
 
-  <!-- Modal: Create / Edit Card -->
-  <div id="cardModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-stone-900 border border-stone-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-      <h3 id="cardModalTitle" class="text-base font-bold text-white">新增記憶卡片</h3>
-      <input type="hidden" id="editCardId" value="">
+  <!-- Modal: Create / Edit Card (ENHANCED with AUTO VOCABULARY GENERATOR) -->
+  <div id="cardModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-stone-900 border border-stone-800 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl my-6">
       
+      <div class="flex items-center justify-between">
+        <h3 id="cardModalTitle" class="text-base font-bold text-white">新增記憶卡片</h3>
+        <button onclick="closeModal('cardModal')" class="text-stone-500 hover:text-stone-300 text-sm">✕</button>
+      </div>
+
+      <input type="hidden" id="editCardId" value="">
+      <input type="hidden" id="cardAudioUrl" value="">
+      
+      <!-- ============================================== -->
+      <!-- FEATURE HIGHLIGHT: AUTO VOCABULARY GENERATOR -->
+      <!-- ============================================== -->
+      <div class="bg-gradient-to-r from-amber-500/10 via-amber-600/5 to-transparent border border-amber-500/30 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+            <span>⚡</span> 單字智慧自動填寫助手
+          </label>
+          <span class="text-[10px] text-stone-400">自動生成中文、詞性、例句與發音</span>
+        </div>
+        
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <input type="text" id="autoWordInput" placeholder="輸入英文單字 (例如 resilient)..." class="w-full bg-stone-950 border border-stone-700/80 rounded-xl px-3.5 py-2 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-amber-500 font-mono" onkeydown="if(event.key==='Enter'){event.preventDefault(); triggerAutoLookup();}">
+          </div>
+          <button id="btnAutoLookup" onclick="triggerAutoLookup()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition flex items-center gap-1.5 shadow-sm shrink-0">
+            <span id="autoLookupIcon">⚡</span>
+            <span id="autoLookupText">自動解析</span>
+          </button>
+        </div>
+
+        <div id="autoLookupStatus" class="hidden text-[11px] text-amber-300/90 font-mono flex items-center gap-1.5 pt-0.5">
+          <svg class="animate-spin h-3.5 w-3.5 text-amber-400" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <span id="autoLookupStatusMsg">正在檢索英文字典與翻譯...</span>
+        </div>
+      </div>
+
+      <!-- Target Deck Select -->
       <div>
         <label class="text-xs text-stone-400 block mb-1">所屬牌組</label>
         <select id="cardDeckSelect" class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
         </select>
       </div>
 
+      <!-- Front Input -->
       <div>
-        <label class="text-xs text-stone-400 block mb-1">正面 (Front · 問題/提示/單字)</label>
-        <textarea id="cardFrontInput" rows="3" placeholder="輸入問題、提問或單字..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"></textarea>
+        <div class="flex justify-between items-center mb-1">
+          <label class="text-xs text-stone-400 block">正面 (Front · 單字 / 問題)</label>
+          <button type="button" id="btnPreviewFrontAudio" onclick="previewModalAudio()" class="hidden text-[11px] text-amber-400 hover:text-amber-300 flex items-center gap-1">
+            <span>🔊 試聽發音</span>
+          </button>
+        </div>
+        <textarea id="cardFrontInput" rows="2" placeholder="輸入單字或問題..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500 font-serif"></textarea>
       </div>
 
+      <!-- Back Input -->
       <div>
-        <label class="text-xs text-stone-400 block mb-1">背面 (Back · 解答/定義/解釋)</label>
-        <textarea id="cardBackInput" rows="3" placeholder="輸入解答、定義、翻譯或說明..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"></textarea>
+        <label class="text-xs text-stone-400 block mb-1">背面 (Back · 詞性、中文與例句)</label>
+        <textarea id="cardBackInput" rows="4" placeholder="輸入中文釋義、詞性與例句..." class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500 leading-relaxed"></textarea>
       </div>
 
+      <!-- Tags Input -->
       <div>
-        <label class="text-xs text-stone-400 block mb-1">標籤 Tags (選填，以半形逗號分隔)</label>
-        <input type="text" id="cardTagsInput" placeholder="例：名詞, 商務, 核心" class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+        <label class="text-xs text-stone-400 block mb-1">標籤 Tags (選填，半形逗號分隔)</label>
+        <input type="text" id="cardTagsInput" placeholder="例如：形容詞, TOEIC, 高頻" class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
       </div>
 
-      <div class="flex gap-2 pt-2">
+      <!-- Action Buttons -->
+      <div class="flex gap-2 pt-2 border-t border-stone-800">
         <button onclick="closeModal('cardModal')" class="flex-1 py-2.5 rounded-xl bg-stone-800 text-stone-300 font-medium text-xs hover:bg-stone-750 transition">取消</button>
-        <button onclick="saveCard()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition">儲存卡片</button>
+        <button onclick="saveCard()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition shadow-sm">儲存卡片</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal: Import Deck / CSV / JSON -->
+  <!-- Modal: Import Deck / Batch Vocabulary Engine -->
   <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-stone-900 border border-stone-800 rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-      <h3 class="text-base font-bold text-white">快速匯入牌組</h3>
-      <p class="text-xs text-stone-400">支援純文字或逗號分隔格式 (CSV)，每行一張卡片，格式為「正面,背面」。</p>
-      
+    <div class="bg-stone-900 border border-stone-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">牌組匯入與批量生成</h3>
+        <button onclick="closeModal('importModal')" class="text-stone-500 hover:text-stone-300 text-sm">✕</button>
+      </div>
+
+      <!-- Import Mode Tabs -->
+      <div class="grid grid-cols-2 gap-1 bg-stone-950 p-1 rounded-xl border border-stone-800 text-xs">
+        <button id="tabModeAuto" onclick="switchImportMode('auto')" class="py-1.5 rounded-lg bg-amber-500 text-stone-950 font-bold transition">
+          ⚡ 純單字批量自動解析
+        </button>
+        <button id="tabModeCsv" onclick="switchImportMode('csv')" class="py-1.5 rounded-lg text-stone-400 hover:text-white font-medium transition">
+          📄 CSV 逗號分隔格式
+        </button>
+      </div>
+
       <div>
         <label class="text-xs text-stone-400 block mb-1">目標牌組名稱</label>
         <input type="text" id="importDeckName" placeholder="新牌組名稱" class="w-full bg-stone-950 border border-stone-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
       </div>
 
-      <div>
-        <label class="text-xs text-stone-400 block mb-1">內容貼上 (正面,背面)</label>
-        <textarea id="importTextarea" rows="6" placeholder="Apple,蘋果
-Banana,香蕉
-Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:border-amber-500"></textarea>
+      <!-- Mode 1: Auto Vocabulary List -->
+      <div id="importAreaAuto" class="space-y-1.5">
+        <div class="flex justify-between items-center">
+          <label class="text-xs text-amber-400 font-bold">每行貼上一個英文單字</label>
+          <span class="text-[10px] text-stone-400">系統將全自動建立中文、詞性、例句與發音</span>
+        </div>
+        <textarea id="importWordList" rows="6" placeholder="serendipity
+ubiquitous
+pragmatic
+resilient
+ephemeral" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:border-amber-500 leading-relaxed"></textarea>
       </div>
 
-      <div class="flex gap-2 pt-1">
+      <!-- Mode 2: Traditional CSV -->
+      <div id="importAreaCsv" class="hidden space-y-1.5">
+        <label class="text-xs text-stone-400 block">貼上內容 (正面,背面)</label>
+        <textarea id="importTextarea" rows="6" placeholder="Apple,蘋果
+Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3 text-xs text-white font-mono focus:outline-none focus:border-amber-500"></textarea>
+      </div>
+
+      <!-- Progress bar for batch auto-lookup -->
+      <div id="batchProgressBox" class="hidden space-y-1.5 pt-1">
+        <div class="flex justify-between text-xs font-mono">
+          <span id="batchProgressText" class="text-amber-400">正在自動建立卡片...</span>
+          <span id="batchProgressPercent" class="text-stone-400">0%</span>
+        </div>
+        <div class="w-full bg-stone-950 h-2 rounded-full overflow-hidden border border-stone-800">
+          <div id="batchProgressBar" class="bg-amber-500 h-full transition-all duration-200" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1 border-t border-stone-800">
         <button onclick="closeModal('importModal')" class="flex-1 py-2 rounded-xl bg-stone-800 text-stone-300 font-medium text-xs hover:bg-stone-750 transition">取消</button>
-        <button onclick="processQuickImport()" class="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition">確認匯入</button>
+        <button id="btnExecuteImport" onclick="processSelectedImport()" class="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs transition">開始建立</button>
       </div>
     </div>
   </div>
@@ -634,15 +755,15 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     // ==============================================
     // 1. DATA STRUCTURE & DEFAULT SAMPLES
     // ==============================================
-    const STORAGE_KEY = 'memoria_anki_data_v1';
+    const STORAGE_KEY = 'memoria_anki_data_v2';
     
-    // Sample Starter Decks
+    // Sample Starter Decks with full audio & sentence details
     const DEFAULT_DATA = {
       decks: [
         {
           id: 'deck-vocab',
-          name: 'TOEIC & 高頻商務英語',
-          description: '職場必備高頻字彙與精確語感',
+          name: '高頻英語與核心單字',
+          description: '含標準美式真人發音、詞性標籤與例句中譯',
           createdAt: Date.now()
         },
         {
@@ -656,9 +777,11 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         {
           id: 'c1',
           deckId: 'deck-vocab',
-          front: 'Feasible',
-          back: 'adj. 可行的、行得通的\n\nIt is entirely feasible to complete the project before Friday.',
-          tags: ['TOEIC', '形容詞'],
+          front: 'Resilient',
+          phonetic: '/rɪˈzɪl.jənt/',
+          audioUrl: 'https://api.dictionaryapi.dev/media/pronunciations/en/resilient-us.mp3',
+          back: '【形容詞 (adj.)】 有彈性的、能迅速恢復的、堅韌的\n\n例句：She is remarkably resilient in the face of adversity.\n翻譯：面對逆境，她展現出非凡的堅韌。',
+          tags: ['形容詞', '心態'],
           repetitions: 0,
           interval: 1,
           easeFactor: 2.5,
@@ -668,9 +791,11 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         {
           id: 'c2',
           deckId: 'deck-vocab',
-          front: 'Discrepancy',
-          back: 'n. 差異、不一致\n\nThere is a slight discrepancy between the two financial reports.',
-          tags: ['商務', '名詞'],
+          front: 'Ubiquitous',
+          phonetic: '/juːˈbɪk.wɪ.təs/',
+          audioUrl: 'https://api.dictionaryapi.dev/media/pronunciations/en/ubiquitous-us.mp3',
+          back: '【形容詞 (adj.)】 無所不在的、普遍存在的\n\n例句：Smartphones have become ubiquitous in daily life.\n翻譯：智慧型手機在日常生活中已經無所不在。',
+          tags: ['形容詞', '高頻'],
           repetitions: 0,
           interval: 1,
           easeFactor: 2.5,
@@ -680,9 +805,11 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         {
           id: 'c3',
           deckId: 'deck-vocab',
-          front: 'Pragmatic',
-          back: 'adj. 務實的、注重實效的\n\nWe need to take a pragmatic approach to solving this server bottleneck.',
-          tags: ['TOEIC', '思考'],
+          front: 'Serendipity',
+          phonetic: '/ˌser.ənˈdɪp.ə.ti/',
+          audioUrl: 'https://api.dictionaryapi.dev/media/pronunciations/en/serendipity-us.mp3',
+          back: '【名詞 (n.)】 意外發現珍寶的運氣、機緣湊巧的驚喜\n\n例句：Finding this cozy cafe was pure serendipity.\n翻譯：發現這間溫馨的咖啡館純屬意外之喜。',
+          tags: ['名詞', '生活'],
           repetitions: 1,
           interval: 3,
           easeFactor: 2.5,
@@ -693,20 +820,10 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
           id: 'c4',
           deckId: 'deck-tech',
           front: '什麼是 Progressive Web App (PWA)？',
-          back: '具備漸進增強特性的 Web 應用程式。透過 Service Worker 達成離線快取、Web App Manifest 實現獨立視窗安裝至手機主畫面，兼具網頁靈活度與原生 App 體驗。',
+          phonetic: '',
+          audioUrl: '',
+          back: '【概念架構】 具備漸進增強特性的 Web 應用程式。\n\n透過 Service Worker 達成離線快取、Web App Manifest 實現獨立視窗安裝至手機主畫面，兼具網頁靈活度與原生 App 體驗。',
           tags: ['Web', '架構'],
-          repetitions: 0,
-          interval: 1,
-          easeFactor: 2.5,
-          nextReview: Date.now() - 1000,
-          lastReviewed: null
-        },
-        {
-          id: 'c5',
-          deckId: 'deck-tech',
-          front: 'SM-2 間隔重複演算法的核心原理？',
-          back: '根據使用者每次回答的自評難易度（Again, Hard, Good, Easy），動態調整 Ease Factor（難度因子）與間隔天數（Interval）。回憶越困難則頻率越高，回憶越深刻則間隔指數級拉長。',
-          tags: ['演算法', '記憶'],
           repetitions: 0,
           interval: 1,
           easeFactor: 2.5,
@@ -718,7 +835,11 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         totalReviews: 0,
         streak: 1,
         lastStudyDate: new Date().toISOString().slice(0, 10),
-        history: {} // 'YYYY-MM-DD': count
+        history: {}
+      },
+      settings: {
+        autoPronounce: false,
+        speechRate: 0.9
       }
     };
 
@@ -730,7 +851,10 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         const stored = localStorage.getItem(STORAGE_KEY);
         if (stored) {
           const parsed = JSON.parse(stored);
-          if (parsed && parsed.decks && parsed.cards) return parsed;
+          if (parsed && parsed.decks && parsed.cards) {
+            if (!parsed.settings) parsed.settings = { autoPronounce: false, speechRate: 0.9 };
+            return parsed;
+          }
         }
       } catch (e) {
         console.warn('Storage read error, using defaults', e);
@@ -749,14 +873,6 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     // ==============================================
     // 2. SM-2 SPACED REPETITION ENGINE (Anki 演算法)
     // ==============================================
-    /**
-     * Calculate next SM-2 interval
-     * Grade:
-     * 1: Again (忘記，重來)
-     * 2: Hard (困難)
-     * 3: Good (良好)
-     * 4: Easy (簡單)
-     */
     function calculateSM2(card, grade) {
       let repetitions = card.repetitions || 0;
       let interval = card.interval || 1;
@@ -764,7 +880,7 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
 
       if (grade === 1) { // Again
         repetitions = 0;
-        interval = 1; // Due next day (or retry queue)
+        interval = 1;
         easeFactor = Math.max(1.3, easeFactor - 0.2);
       } else if (grade === 2) { // Hard
         interval = Math.max(1, Math.round(interval * 1.2));
@@ -803,7 +919,243 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     }
 
     // ==============================================
-    // 3. NAVIGATION & ROUTING
+    // 3. AUDIO & PRONUNCIATION SYSTEM
+    // ==============================================
+    let currentAudioObj = null;
+
+    function playPronunciation(text, audioUrl = null) {
+      // 1. Try real recorded MP3 if available
+      if (audioUrl && audioUrl.startsWith('http')) {
+        try {
+          if (currentAudioObj) {
+            currentAudioObj.pause();
+            currentAudioObj = null;
+          }
+          currentAudioObj = new Audio(audioUrl);
+          currentAudioObj.play().catch(err => {
+            console.log('Online audio play blocked or offline, fallback to TTS:', err);
+            speakTextFallback(text);
+          });
+          return;
+        } catch (e) {
+          console.warn('Audio object failed, fallback:', e);
+        }
+      }
+
+      // 2. Fallback to Web Speech API (Works offline on iOS Safari & Android Chrome)
+      speakTextFallback(text);
+    }
+
+    function speakTextFallback(text) {
+      if (!('speechSynthesis' in window)) {
+        console.warn('Speech synthesis not supported in this browser.');
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        // Clean text (remove phonetic brackets, slashes, etc.)
+        const cleanText = text.replace(/\[.*?\]|\/.*?\/|\(.*?\)/g, '').split('\n')[0].trim();
+        if (!cleanText) return;
+
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.lang = 'en-US';
+        utter.rate = parseFloat(state.settings?.speechRate || 0.9);
+        window.speechSynthesis.speak(utter);
+      } catch (err) {
+        console.error('Speech synthesis error:', err);
+      }
+    }
+
+    function testPronunciation() {
+      playPronunciation('serendipity', 'https://api.dictionaryapi.dev/media/pronunciations/en/serendipity-us.mp3');
+    }
+
+    // ==============================================
+    // 4. AUTO VOCABULARY GENERATOR ENGINE (Dictionary & Translation)
+    // ==============================================
+    const POS_CHINESE_MAP = {
+      'noun': '名詞 (n.)',
+      'verb': '動詞 (v.)',
+      'adjective': '形容詞 (adj.)',
+      'adverb': '副詞 (adv.)',
+      'pronoun': '代名詞 (pron.)',
+      'preposition': '介系詞 (prep.)',
+      'conjunction': '連接詞 (conj.)',
+      'interjection': '感嘆詞 (int.)',
+      'phrase': '片語/短語 (phr.)'
+    };
+
+    /**
+     * Look up word automatically:
+     * - English Dictionary API (phonetics, audio, POS, example)
+     * - Translation API (Traditional Chinese word & sentence translation)
+     */
+    async function lookupWordAuto(rawWord) {
+      const word = rawWord.trim().toLowerCase();
+      if (!word) throw new Error('請輸入要查詢的英文單字');
+
+      let phonetic = '';
+      let audioUrl = '';
+      let primaryPos = '單字';
+      let definition = '';
+      let example = '';
+
+      // Step 1: Free Dictionary API
+      try {
+        const dictUrl = `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`;
+        const dictResp = await fetch(dictUrl);
+        if (dictResp.ok) {
+          const dictData = await dictResp.json();
+          if (dictData && dictData[0]) {
+            const entry = dictData[0];
+            phonetic = entry.phonetic || (entry.phonetics && entry.phonetics.find(p => p.text)?.text) || '';
+
+            // Find audio (Prefer -us.mp3)
+            if (entry.phonetics && entry.phonetics.length > 0) {
+              const usAudio = entry.phonetics.find(p => p.audio && p.audio.includes('-us.mp3'));
+              const anyAudio = entry.phonetics.find(p => p.audio && p.audio.trim().length > 0);
+              audioUrl = (usAudio ? usAudio.audio : (anyAudio ? anyAudio.audio : '')) || '';
+            }
+
+            // Find POS, Definition, and Example
+            if (entry.meanings && entry.meanings.length > 0) {
+              primaryPos = entry.meanings[0].partOfSpeech || '單字';
+              for (const m of entry.meanings) {
+                for (const d of m.definitions) {
+                  if (!definition) definition = d.definition;
+                  if (d.example && !example) {
+                    example = d.example;
+                    primaryPos = m.partOfSpeech || primaryPos;
+                    break;
+                  }
+                }
+                if (example) break;
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Dictionary API error, will fallback:', err);
+      }
+
+      // Step 2: Traditional Chinese Translation for Word
+      let chineseWord = '';
+      try {
+        const trWordUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(word)}`;
+        const trWordResp = await fetch(trWordUrl);
+        if (trWordResp.ok) {
+          const trWordData = await trWordResp.json();
+          if (trWordData && trWordData[0] && trWordData[0][0]) {
+            chineseWord = trWordData[0].map(item => item[0]).join('').trim();
+          }
+        }
+      } catch (err) {
+        console.warn('Translate word error:', err);
+      }
+
+      // If translation failed or returned self
+      if (!chineseWord || chineseWord.toLowerCase() === word) {
+        chineseWord = '（請手動填寫中文釋義）';
+      }
+
+      // Step 3: Example and Sentence Translation
+      let chineseExample = '';
+      if (!example) {
+        // Generate a context sentence if dictionary didn't provide one
+        example = `The word "${word}" is frequently used in modern English.`;
+        chineseExample = `「${word}」這個單字常出現在現代英語中。`;
+      } else {
+        try {
+          const trExUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(example)}`;
+          const trExResp = await fetch(trExUrl);
+          if (trExResp.ok) {
+            const trExData = await trExResp.json();
+            if (trExData && trExData[0] && trExData[0][0]) {
+              chineseExample = trExData[0].map(item => item[0]).join('').trim();
+            }
+          }
+        } catch (err) {
+          console.warn('Translate example error:', err);
+        }
+      }
+
+      const posLabel = POS_CHINESE_MAP[primaryPos] || `${primaryPos}`;
+
+      return {
+        word: word.charAt(0).toUpperCase() + word.slice(1),
+        phonetic,
+        audioUrl,
+        partOfSpeech: posLabel,
+        rawPos: primaryPos,
+        chineseWord,
+        example,
+        chineseExample
+      };
+    }
+
+    // Trigger auto-lookup in Card Modal
+    async function triggerAutoLookup() {
+      const input = document.getElementById('autoWordInput');
+      const word = input.value.trim();
+      if (!word) {
+        alert('請先在輸入框輸入英文單字');
+        input.focus();
+        return;
+      }
+
+      const statusBox = document.getElementById('autoLookupStatus');
+      const statusMsg = document.getElementById('autoLookupStatusMsg');
+      const btn = document.getElementById('btnAutoLookup');
+
+      statusBox.classList.remove('hidden');
+      statusMsg.innerText = `正在檢索「${word}」字典、詞性、例句與發音...`;
+      btn.disabled = true;
+
+      try {
+        const res = await lookupWordAuto(word);
+
+        // Fill Front (Word)
+        document.getElementById('cardFrontInput').value = res.word;
+
+        // Fill Back (Formatted with POS, Chinese, Example & Translation)
+        const backText = `【${res.partOfSpeech}】 ${res.chineseWord}\n\n例句：${res.example}\n翻譯：${res.chineseExample}`;
+        document.getElementById('cardBackInput').value = backText;
+
+        // Fill Audio & Phonetic
+        document.getElementById('cardAudioUrl').value = res.audioUrl || '';
+        
+        // Show audio preview button
+        const audioBtn = document.getElementById('btnPreviewFrontAudio');
+        audioBtn.classList.remove('hidden');
+
+        // Fill Tags
+        const tags = [res.rawPos, '單字'].filter(Boolean);
+        document.getElementById('cardTagsInput').value = tags.join(', ');
+
+        // Play sound immediately to confirm pronunciation
+        playPronunciation(res.word, res.audioUrl);
+
+        statusMsg.innerText = `✅ 解析成功！已自動填寫中文、詞性、例句與發音！`;
+        setTimeout(() => statusBox.classList.add('hidden'), 2500);
+
+      } catch (err) {
+        alert('解析失敗：' + (err.message || '請檢查網路連線'));
+        statusBox.classList.add('hidden');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function previewModalAudio() {
+      const word = document.getElementById('cardFrontInput').value.trim();
+      const audioUrl = document.getElementById('cardAudioUrl').value;
+      if (word) {
+        playPronunciation(word, audioUrl);
+      }
+    }
+
+    // ==============================================
+    // 5. NAVIGATION & ROUTING
     // ==============================================
     let currentView = 'decks';
 
@@ -842,13 +1194,14 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
       } else if (viewName === 'settings') {
         document.getElementById('viewSettings').classList.remove('hidden');
         document.getElementById('tabSettings').classList.add('text-amber-400');
+        loadSettingsView();
       }
 
       window.scrollTo(0, 0);
     }
 
     // ==============================================
-    // 4. DECKS OVERVIEW LOGIC
+    // 6. DECKS OVERVIEW LOGIC
     // ==============================================
     function renderDecksOverview() {
       const container = document.getElementById('deckListContainer');
@@ -921,7 +1274,6 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         });
       }
 
-      // Update counters
       document.getElementById('totalDueCount').innerText = totalDue;
       document.getElementById('totalNewCount').innerText = totalNew;
 
@@ -932,7 +1284,7 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     }
 
     // ==============================================
-    // 5. STUDY & REVIEW SESSION ENGINE
+    // 7. STUDY & REVIEW SESSION ENGINE (with Audio)
     // ==============================================
     let studyQueue = [];
     let currentStudyIndex = 0;
@@ -946,8 +1298,6 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
 
       const now = Date.now();
       const allDeckCards = state.cards.filter(c => c.deckId === deckId);
-
-      // Prioritize: 1) Overdue reviews, 2) New cards (repetitions == 0)
       const dueCards = allDeckCards.filter(c => c.nextReview <= now || !c.repetitions || c.repetitions === 0);
 
       if (dueCards.length === 0) {
@@ -960,7 +1310,6 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         studyQueue = [...dueCards];
       }
 
-      // Shuffle slightly for varied recall
       studyQueue.sort(() => Math.random() - 0.5);
 
       currentStudyIndex = 0;
@@ -984,14 +1333,29 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
       const pct = Math.round(((currentStudyIndex) / studyQueue.length) * 100);
       document.getElementById('studyProgressBar').style.width = `${pct}%`;
 
-      // Fill card contents
+      // Fill Front card contents
       document.getElementById('cardFrontText').innerText = card.front;
-      document.getElementById('cardBackText').innerText = card.back.split('\n\n')[0] || card.back;
+      const phoneticEl = document.getElementById('cardPhoneticText');
+      if (card.phonetic) {
+        phoneticEl.innerText = card.phonetic;
+        phoneticEl.classList.remove('hidden');
+      } else {
+        phoneticEl.classList.add('hidden');
+      }
+
+      // Fill Back card contents
+      const parts = card.back.split('\n\n');
+      document.getElementById('cardBackText').innerText = parts[0] || card.back;
       
-      const extra = card.back.split('\n\n').slice(1).join('\n\n');
+      const extra = parts.slice(1).join('\n\n');
       const extraEl = document.getElementById('cardExtraNotes');
       if (extra) {
-        extraEl.innerText = extra;
+        extraEl.innerHTML = extra.split('\n').map(line => {
+          if (line.startsWith('例句：') || line.startsWith('Example:')) {
+            return `<p class="font-mono text-amber-400/90 text-xs">${escapeHtml(line)}</p>`;
+          }
+          return `<p class="text-stone-300 text-xs">${escapeHtml(line)}</p>`;
+        }).join('');
         extraEl.classList.remove('hidden');
       } else {
         extraEl.classList.add('hidden');
@@ -1009,13 +1373,36 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
       document.getElementById('timeHard').innerText = previewInterval(card, 2);
       document.getElementById('timeGood').innerText = previewInterval(card, 3);
       document.getElementById('timeEasy').innerText = previewInterval(card, 4);
+
+      // Auto pronounce if setting enabled
+      if (state.settings?.autoPronounce) {
+        setTimeout(() => {
+          playCurrentStudyPronounce();
+        }, 300);
+      }
+    }
+
+    function playCurrentStudyPronounce() {
+      if (currentStudyIndex >= studyQueue.length) return;
+      const card = studyQueue[currentStudyIndex];
+      playPronunciation(card.front, card.audioUrl);
+      
+      const btn = document.getElementById('btnStudyPronounceFront');
+      if (btn) {
+        btn.classList.add('sound-active');
+        setTimeout(() => btn.classList.remove('sound-active'), 400);
+      }
+    }
+
+    function handleCardClick(event) {
+      if (event.target.closest('button')) return;
+      flipCurrentCard();
     }
 
     function flipCurrentCard() {
       if (isFlipped) return;
       isFlipped = true;
 
-      // Haptic feedback if supported on mobile
       if (navigator.vibrate) {
         try { navigator.vibrate(12); } catch (e) {}
       }
@@ -1029,22 +1416,18 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
       if (currentStudyIndex >= studyQueue.length) return;
       const card = studyQueue[currentStudyIndex];
 
-      // Haptic feedback
       if (navigator.vibrate) {
         try { navigator.vibrate(20); } catch (e) {}
       }
 
-      // Update SM-2 in global cards
       const targetCard = state.cards.find(c => c.id === card.id);
       if (targetCard) {
         const result = calculateSM2(targetCard, grade);
         Object.assign(targetCard, result);
       }
 
-      // Record daily stats
       recordDailyReview();
 
-      // If Again (grade 1), re-append to end of session queue to review again today!
       if (grade === 1) {
         studyQueue.push(card);
       }
@@ -1061,7 +1444,6 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     }
 
     function finishStudySession() {
-      // 100% progress
       document.getElementById('studyProgressBar').style.width = '100%';
       alert('🎉 太棒了！你已經完成本次牌組的全部複習！持續保持記憶曲線！');
       navigate('decks');
@@ -1076,7 +1458,6 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
       state.stats.history = state.stats.history || {};
       state.stats.history[today] = (state.stats.history[today] || 0) + 1;
 
-      // Streak calculation
       if (state.stats.lastStudyDate !== today) {
         const last = new Date(state.stats.lastStudyDate);
         const cur = new Date(today);
@@ -1093,13 +1474,14 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     // Keyboard Shortcuts for Desktop Reviewing
     window.addEventListener('keydown', (e) => {
       if (currentView !== 'study') return;
-      
-      // If typing in input or modal, ignore
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
         if (!isFlipped) flipCurrentCard();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        playCurrentStudyPronounce();
       } else if (isFlipped) {
         if (e.key === '1') rateCard(1);
         else if (e.key === '2') rateCard(2);
@@ -1109,14 +1491,13 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     });
 
     // ==============================================
-    // 6. CARD MANAGER & BROWSER
+    // 8. CARD MANAGER & BROWSER (with Audio trigger)
     // ==============================================
     function renderCardManagerList() {
       const container = document.getElementById('cardManagerList');
       const query = (document.getElementById('cardSearchInput').value || '').toLowerCase().trim();
       const filterDeckId = document.getElementById('cardDeckFilter').value;
 
-      // Populate filter dropdown
       const filterSelect = document.getElementById('cardDeckFilter');
       const curSelected = filterSelect.value;
       filterSelect.innerHTML = '<option value="all">所有牌組</option>';
@@ -1156,9 +1537,12 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
           <div class="space-y-1 flex-1 pr-3">
             <div class="flex items-center gap-2">
               <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-stone-800 text-stone-300">${escapeHtml(deck.name)}</span>
-              <span class="text-[10px] font-mono text-stone-500">間隔: ${c.interval || 1}天 · 因子: ${Number(c.easeFactor || 2.5).toFixed(2)}</span>
+              <span class="text-[10px] font-mono text-stone-500">間隔: ${c.interval || 1}天</span>
             </div>
-            <p class="text-sm font-semibold text-white">${escapeHtml(c.front)}</p>
+            <div class="flex items-center gap-2">
+              <p class="text-sm font-semibold text-white">${escapeHtml(c.front)}</p>
+              <button onclick="playPronunciation('${escapeQuotes(c.front)}', '${c.audioUrl || ''}')" class="text-amber-400 hover:text-amber-300 text-xs p-1" title="發音">🔊</button>
+            </div>
             <p class="text-xs text-stone-400 line-clamp-2">${escapeHtml(c.back)}</p>
           </div>
           <div class="flex items-center space-x-1 shrink-0">
@@ -1171,12 +1555,10 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     }
 
     // ==============================================
-    // 7. STATS DASHBOARD
+    // 9. STATS DASHBOARD
     // ==============================================
     function renderStats() {
-      const now = Date.now();
       const total = state.cards.length;
-
       let mature = 0;
       let learning = 0;
       let newCount = 0;
@@ -1204,7 +1586,7 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     }
 
     // ==============================================
-    // 8. CRUD MODALS (Decks & Cards)
+    // 10. CRUD MODALS (Decks & Cards)
     // ==============================================
     function openModal(id) {
       document.getElementById(id).classList.remove('hidden');
@@ -1282,6 +1664,10 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         deckSelect.appendChild(opt);
       });
 
+      document.getElementById('autoWordInput').value = '';
+      document.getElementById('autoLookupStatus').classList.add('hidden');
+      document.getElementById('btnPreviewFrontAudio').classList.add('hidden');
+
       if (cardId) {
         const card = state.cards.find(c => c.id === cardId);
         if (!card) return;
@@ -1290,12 +1676,17 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         document.getElementById('cardDeckSelect').value = card.deckId;
         document.getElementById('cardFrontInput').value = card.front;
         document.getElementById('cardBackInput').value = card.back;
+        document.getElementById('cardAudioUrl').value = card.audioUrl || '';
         document.getElementById('cardTagsInput').value = (card.tags || []).join(', ');
+        if (card.audioUrl) {
+          document.getElementById('btnPreviewFrontAudio').classList.remove('hidden');
+        }
       } else {
         document.getElementById('cardModalTitle').innerText = '新增記憶卡片';
         document.getElementById('editCardId').value = '';
         document.getElementById('cardFrontInput').value = '';
         document.getElementById('cardBackInput').value = '';
+        document.getElementById('cardAudioUrl').value = '';
         document.getElementById('cardTagsInput').value = '';
       }
       openModal('cardModal');
@@ -1310,6 +1701,7 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
       const front = document.getElementById('cardFrontInput').value.trim();
       const back = document.getElementById('cardBackInput').value.trim();
       const tagsStr = document.getElementById('cardTagsInput').value.trim();
+      const audioUrl = document.getElementById('cardAudioUrl').value.trim();
       const editId = document.getElementById('editCardId').value;
 
       if (!front || !back) {
@@ -1326,6 +1718,7 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
           c.front = front;
           c.back = back;
           c.tags = tags;
+          if (audioUrl) c.audioUrl = audioUrl;
         }
       } else {
         state.cards.push({
@@ -1333,6 +1726,7 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
           deckId,
           front,
           back,
+          audioUrl,
           tags,
           repetitions: 0,
           interval: 1,
@@ -1356,14 +1750,130 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
       }
     }
 
-    // Quick Import (CSV format)
+    // ==============================================
+    // 11. BATCH VOCABULARY IMPORT ENGINE
+    // ==============================================
+    let currentImportMode = 'auto';
+
+    function switchImportMode(mode) {
+      currentImportMode = mode;
+      const btnAuto = document.getElementById('tabModeAuto');
+      const btnCsv = document.getElementById('tabModeCsv');
+      const areaAuto = document.getElementById('importAreaAuto');
+      const areaCsv = document.getElementById('importAreaCsv');
+
+      if (mode === 'auto') {
+        btnAuto.className = 'py-1.5 rounded-lg bg-amber-500 text-stone-950 font-bold transition';
+        btnCsv.className = 'py-1.5 rounded-lg text-stone-400 hover:text-white font-medium transition';
+        areaAuto.classList.remove('hidden');
+        areaCsv.classList.add('hidden');
+        document.getElementById('btnExecuteImport').innerText = '⚡ 開始批量自動解析建立';
+      } else {
+        btnCsv.className = 'py-1.5 rounded-lg bg-amber-500 text-stone-950 font-bold transition';
+        btnAuto.className = 'py-1.5 rounded-lg text-stone-400 hover:text-white font-medium transition';
+        areaCsv.classList.remove('hidden');
+        areaAuto.classList.add('hidden');
+        document.getElementById('btnExecuteImport').innerText = '確認 CSV 匯入';
+      }
+    }
+
     function openImportModal() {
-      document.getElementById('importDeckName').value = '匯入題庫 ' + new Date().toLocaleDateString();
+      document.getElementById('importDeckName').value = '高頻字彙 ' + new Date().toLocaleDateString();
+      document.getElementById('importWordList').value = '';
       document.getElementById('importTextarea').value = '';
+      document.getElementById('batchProgressBox').classList.add('hidden');
+      switchImportMode('auto');
       openModal('importModal');
     }
 
-    function processQuickImport() {
+    async function processSelectedImport() {
+      if (currentImportMode === 'auto') {
+        await processBatchAutoImport();
+      } else {
+        processQuickCsvImport();
+      }
+    }
+
+    async function processBatchAutoImport() {
+      const deckName = document.getElementById('importDeckName').value.trim() || '批量智慧單字庫';
+      const text = document.getElementById('importWordList').value.trim();
+
+      if (!text) {
+        alert('請填入至少一個英文單字');
+        return;
+      }
+
+      const words = text.split('\n').map(w => w.trim()).filter(Boolean);
+      if (words.length === 0) return;
+
+      const progressBox = document.getElementById('batchProgressBox');
+      const progressText = document.getElementById('batchProgressText');
+      const progressPercent = document.getElementById('batchProgressPercent');
+      const progressBar = document.getElementById('batchProgressBar');
+      const btnExecute = document.getElementById('btnExecuteImport');
+
+      progressBox.classList.remove('hidden');
+      btnExecute.disabled = true;
+
+      const newDeckId = 'deck_' + Date.now();
+      const newCards = [];
+
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
+        const pct = Math.round(((i) / words.length) * 100);
+        progressText.innerText = `正在解析 (${i+1}/${words.length}): ${w}...`;
+        progressPercent.innerText = `${pct}%`;
+        progressBar.style.width = `${pct}%`;
+
+        try {
+          const res = await lookupWordAuto(w);
+          const backText = `【${res.partOfSpeech}】 ${res.chineseWord}\n\n例句：${res.example}\n翻譯：${res.chineseExample}`;
+          
+          newCards.push({
+            id: 'card_' + Date.now() + '_' + i,
+            deckId: newDeckId,
+            front: res.word,
+            phonetic: res.phonetic,
+            audioUrl: res.audioUrl,
+            back: backText,
+            tags: [res.rawPos, '自動匯入'],
+            repetitions: 0,
+            interval: 1,
+            easeFactor: 2.5,
+            nextReview: Date.now() - 1000,
+            lastReviewed: null
+          });
+        } catch (e) {
+          console.warn('Batch lookup skipped for:', w, e);
+        }
+      }
+
+      progressPercent.innerText = `100%`;
+      progressBar.style.width = `100%`;
+
+      if (newCards.length === 0) {
+        alert('未能成功解析任何單字');
+        btnExecute.disabled = false;
+        return;
+      }
+
+      state.decks.push({
+        id: newDeckId,
+        name: deckName,
+        description: `於 ${new Date().toLocaleDateString()} 自動批量生成`,
+        createdAt: Date.now()
+      });
+
+      state.cards.push(...newCards);
+      saveState();
+
+      btnExecute.disabled = false;
+      closeModal('importModal');
+      alert(`🎉 恭喜！已成功建立牌組「${deckName}」，並自動補齊 ${newCards.length} 個單字的中文、詞性、例句與發音！`);
+      renderDecksOverview();
+    }
+
+    function processQuickCsvImport() {
       const deckName = document.getElementById('importDeckName').value.trim() || '快速匯入牌組';
       const rawText = document.getElementById('importTextarea').value.trim();
 
@@ -1374,8 +1884,8 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
 
       const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
       const newDeckId = 'deck_' + Date.now();
-      
       const newCards = [];
+
       lines.forEach((line, idx) => {
         let front = '';
         let back = '';
@@ -1398,6 +1908,7 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
             deckId: newDeckId,
             front,
             back,
+            audioUrl: '',
             tags: ['匯入'],
             repetitions: 0,
             interval: 1,
@@ -1407,11 +1918,6 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
           });
         }
       });
-
-      if (newCards.length === 0) {
-        alert('未能解析出有效的卡片資料');
-        return;
-      }
 
       state.decks.push({
         id: newDeckId,
@@ -1428,8 +1934,27 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     }
 
     // ==============================================
-    // 9. BACKUP & RESET
+    // 12. SETTINGS & PRONUNCIATION CONTROLS
     // ==============================================
+    function loadSettingsView() {
+      const autoEl = document.getElementById('settingAutoPronounce');
+      const rateEl = document.getElementById('settingSpeechRate');
+      if (autoEl) autoEl.checked = !!state.settings?.autoPronounce;
+      if (rateEl && state.settings?.speechRate) rateEl.value = String(state.settings.speechRate);
+    }
+
+    function toggleAutoPronounce(checked) {
+      if (!state.settings) state.settings = {};
+      state.settings.autoPronounce = checked;
+      saveState();
+    }
+
+    function changeSpeechRate(val) {
+      if (!state.settings) state.settings = {};
+      state.settings.speechRate = parseFloat(val);
+      saveState();
+    }
+
     function exportFullBackup() {
       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
       const a = document.createElement('a');
@@ -1474,7 +1999,7 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
 
     function clearAllData() {
       if (confirm('⚠️ 警告：這將會清除您所有的牌組與複習進度！確定要清空嗎？')) {
-        state = { decks: [], cards: [], stats: { totalReviews: 0, streak: 1, lastStudyDate: '', history: {} } };
+        state = { decks: [], cards: [], stats: { totalReviews: 0, streak: 1, lastStudyDate: '', history: {} }, settings: { autoPronounce: false, speechRate: 0.9 } };
         saveState();
         alert('所有資料已清空');
         navigate('decks');
@@ -1482,14 +2007,14 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
     }
 
     // ==============================================
-    // 10. PWA SERVICE WORKER & INSTALL LOGIC
+    // 13. PWA SERVICE WORKER & INSTALL LOGIC
     // ==============================================
     let deferredPrompt = null;
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then((reg) => {
-          console.log('[PWA] Service Worker registered successfully', reg.scope);
+          console.log('[PWA] Service Worker registered', reg.scope);
         }).catch((err) => {
           console.warn('[PWA] Service Worker registration failed', err);
         });
@@ -1511,7 +2036,6 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         deferredPrompt = null;
         document.getElementById('installBanner')?.classList.add('hidden');
       } else {
-        // If iOS or already installed
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
         if (isIOS) {
           document.getElementById('iosModal')?.classList.remove('hidden');
@@ -1540,7 +2064,7 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
       }
     });
 
-    // Helper: Escape HTML
+    // Helpers
     function escapeHtml(str) {
       if (!str) return '';
       return String(str)
@@ -1549,6 +2073,11 @@ Ubiquitous,無所不在的" class="w-full bg-stone-950 border border-stone-800 r
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
+    }
+
+    function escapeQuotes(str) {
+      if (!str) return '';
+      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
     }
 
     // Initialize App
