@@ -254,8 +254,8 @@
               <div class="pt-8 pb-6 flex flex-col items-center text-center">
                 <div class="flex items-center justify-center gap-2.5 flex-wrap">
                   <p id="cardFrontText" class="text-3xl sm:text-4xl font-serif text-white font-medium tracking-wide leading-snug break-words">Ephemeral</p>
-                  <button id="btnStudyPronounceFront" onclick="event.stopPropagation(); playCurrentStudyPronounce();" class="p-2.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 transition shadow-sm active:scale-95" title="播放發音">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <button id="btnStudyPronounceFront" onclick="event.stopPropagation(); playCurrentStudyPronounce();" class="p-3.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 transition shadow-sm active:scale-95" title="播放單字發音">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
                     </svg>
                   </button>
@@ -273,10 +273,15 @@
               <div id="answerBlock" class="hidden border-t border-amber-600/30 pt-4 text-left">
                 <div class="flex items-center justify-between mb-2">
                   <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 text-[11px] font-mono">解答</span>
-                  <button id="btnStudyPronounceBack" onclick="event.stopPropagation(); playCurrentStudyPronounce();" class="px-2.5 py-1 rounded-lg bg-stone-800 text-amber-400 hover:text-amber-300 text-xs transition active:scale-95" title="重播發音">🔊 朗讀</button>
                 </div>
                 <p id="cardBackText" class="text-xl sm:text-2xl font-serif text-amber-200 font-medium tracking-wide leading-relaxed whitespace-pre-line break-words">短暫的、轉瞬即逝的</p>
-                <div id="cardExtraNotes" class="mt-3 text-sm text-stone-300 leading-relaxed border-t border-stone-800/90 pt-3 space-y-1.5"></div>
+                <div id="cardExtraNotes" class="mt-3 text-base text-stone-300 leading-relaxed border-t border-stone-800/90 pt-3 space-y-1.5"></div>
+                <button id="btnStudyPronounceBack" onclick="event.stopPropagation(); playCurrentStudyExample();" class="mt-4 w-full flex items-center justify-center gap-3 py-4 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 active:scale-[0.98] transition" title="朗讀整句例句">
+                  <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                  </svg>
+                  <span id="btnStudyPronounceBackLabel" class="text-lg font-bold">朗讀例句</span>
+                </button>
               </div>
 
             </div>
@@ -487,11 +492,54 @@
           <p class="text-[10px] text-stone-500">更新只會重新載入程式檔案，不會影響您的牌組與學習紀錄。</p>
         </div>
 
+        <!-- Cross-device Sync -->
+        <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-3">
+          <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-amber-500">☁️ 跨裝置同步（手機 ⇄ 電腦）</h3>
+          <p class="text-xs text-stone-400 leading-relaxed">
+            用你自己的 GitHub 帳號，把牌組與學習進度存成一個<strong class="text-stone-200">私密 Gist</strong>。手機和電腦填入同一個 Token，就會自動合併資料。
+          </p>
+
+          <!-- 尚未連結 -->
+          <div id="syncSetupBox" class="space-y-2">
+            <details class="text-xs text-stone-400 bg-stone-950 border border-stone-800 rounded-xl p-3">
+              <summary class="cursor-pointer text-amber-400 font-medium">如何取得 Token？（只需做一次）</summary>
+              <ol class="list-decimal pl-5 mt-2 space-y-1 leading-relaxed">
+                <li>點 <a href="https://github.com/settings/tokens/new?scopes=gist&description=Memoria%20Sync" target="_blank" rel="noopener" class="text-amber-400 underline">這個連結</a> 登入 GitHub（會開啟「Tokens (classic)」頁面）。</li>
+                <li>權限只需勾選 <span class="font-mono text-stone-200">gist</span>，Expiration 可選 No expiration。</li>
+                <li>按最下方「Generate token」，複製 <span class="font-mono">ghp_</span> 開頭的字串。</li>
+                <li>貼到下方，按「連結並同步」。<strong class="text-stone-200">手機和電腦都貼同一組 Token。</strong></li>
+              </ol>
+            </details>
+            <input id="syncTokenInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="貼上 GitHub Token (ghp_...)" class="w-full bg-stone-950 border border-stone-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-amber-500 font-mono">
+            <button id="btnSyncLink" onclick="linkSync()" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs transition flex items-center justify-center gap-2">
+              <span>🔗</span> 連結並同步
+            </button>
+          </div>
+
+          <!-- 已連結 -->
+          <div id="syncLinkedBox" class="hidden space-y-2">
+            <p class="text-xs text-stone-400">✅ 已連結 · 最後同步：<span id="syncLastTime">尚未同步</span></p>
+            <div class="flex gap-2">
+              <button id="btnSyncNow" onclick="syncNow(true)" class="flex-1 py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-stone-750 text-white font-medium text-xs transition border border-stone-700 flex items-center justify-center gap-2">
+                <span>🔄</span> 立即同步
+              </button>
+              <button onclick="unlinkSync()" class="py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-red-950/50 text-red-400 font-medium text-xs transition border border-stone-700">
+                中斷連結
+              </button>
+            </div>
+          </div>
+
+          <p id="syncStatus" class="text-xs leading-relaxed hidden"></p>
+          <p class="text-[10px] text-stone-500 leading-relaxed">
+            Token 只存在這台裝置的瀏覽器，不會寫進備份檔或雲端。App 會在啟動、回到前景、以及你修改資料後自動同步。若同一個單字在兩台裝置各自新增，會出現兩張。
+          </p>
+        </div>
+
         <!-- Backup & Data -->
         <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-4">
           <h3 class="text-xs uppercase font-mono font-bold tracking-wider text-amber-500">資料備份與搬移</h3>
           <p class="text-xs text-stone-400 leading-relaxed">
-            所有資料完全保存在手機的本機儲存空間（Local Storage），不會上傳至任何伺服器。建議定期匯出備份檔。
+            資料預設保存在這台裝置的本機儲存空間（Local Storage）。若未開啟上方的「跨裝置同步」，就不會上傳到任何地方，建議定期匯出備份檔。
           </p>
           <div class="flex flex-col sm:flex-row gap-2 pt-1">
             <button onclick="exportFullBackup()" class="flex-1 py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-stone-750 text-white font-medium text-xs transition border border-stone-700 flex items-center justify-center gap-2">
@@ -805,6 +853,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         lastStudyDate: new Date().toISOString().slice(0, 10),
         history: {}
       },
+      deleted: {},
       settings: {
         autoPronounce: false,
         speechRate: 0.9
@@ -821,6 +870,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
           const parsed = JSON.parse(stored);
           if (parsed && parsed.decks && parsed.cards) {
             if (!parsed.settings) parsed.settings = { autoPronounce: false, speechRate: 0.9 };
+            if (!parsed.deleted) parsed.deleted = {};
             return parsed;
           }
         }
@@ -836,6 +886,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       } catch (e) {
         console.error('Storage write error', e);
       }
+      if (typeof markSyncDirty === 'function') markSyncDirty();
     }
 
     // ==============================================
@@ -875,7 +926,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       }
 
       const nextReview = Date.now() + (interval * 24 * 60 * 60 * 1000);
-      return { repetitions, interval, easeFactor, nextReview, lastReviewed: Date.now() };
+      return { repetitions, interval, easeFactor, nextReview, lastReviewed: Date.now(), updatedAt: Date.now() };
     }
 
     function previewInterval(card, grade) {
@@ -926,6 +977,32 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         if (!cleanText) return;
 
         const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.lang = 'en-US';
+        utter.rate = parseFloat(state.settings?.speechRate || 0.9);
+        window.speechSynthesis.speak(utter);
+      } catch (err) {
+        console.error('Speech synthesis error:', err);
+      }
+    }
+
+    // 取出卡片背面的英文例句（「例句：」或「Example:」那一行）
+    function getExampleSentence(card) {
+      if (!card || !card.back) return '';
+      const m = String(card.back).match(/^\s*(?:例句|Example)\s*[:：]\s*(.+)$/mi);
+      return m ? m[1].trim() : '';
+    }
+
+    // 朗讀「整句」：不做括號過濾，也不只取第一行
+    function speakSentence(text) {
+      if (!text) return;
+      if (!('speechSynthesis' in window)) {
+        console.warn('Speech synthesis not supported in this browser.');
+        return;
+      }
+      try {
+        if (currentAudioObj) { currentAudioObj.pause(); currentAudioObj = null; }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').trim());
         utter.lang = 'en-US';
         utter.rate = parseFloat(state.settings?.speechRate || 0.9);
         window.speechSynthesis.speak(utter);
@@ -1320,15 +1397,17 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       if (extra) {
         extraEl.innerHTML = extra.split('\n').map(line => {
           if (line.startsWith('例句：') || line.startsWith('Example:')) {
-            return `<p class="font-mono text-amber-400/90 text-sm">${escapeHtml(line)}</p>`;
+            return `<p class="font-mono text-amber-400/90 text-base">${escapeHtml(line)}</p>`;
           }
-          return `<p class="text-stone-300 text-sm">${escapeHtml(line)}</p>`;
+          return `<p class="text-stone-300 text-base">${escapeHtml(line)}</p>`;
         }).join('');
         extraEl.classList.remove('hidden');
       } else {
         extraEl.classList.add('hidden');
       }
 
+      const exLabel = document.getElementById('btnStudyPronounceBackLabel');
+      if (exLabel) exLabel.innerText = getExampleSentence(card) ? '朗讀例句' : '朗讀單字';
       document.getElementById('cardTagsPill').innerText = (card.tags && card.tags.length) ? card.tags.map(t => `#${t}`).join(' ') : '';
 
       // Reset reveal state (answer hidden, scroll back to top)
@@ -1359,6 +1438,21 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       playPronunciation(card.front, card.audioUrl);
       
       const btn = document.getElementById('btnStudyPronounceFront');
+      if (btn) {
+        btn.classList.add('sound-active');
+        setTimeout(() => btn.classList.remove('sound-active'), 400);
+      }
+    }
+
+    // 解答區的朗讀按鈕：讀整句例句（沒有例句時改讀單字）
+    function playCurrentStudyExample() {
+      if (currentStudyIndex >= studyQueue.length) return;
+      const card = studyQueue[currentStudyIndex];
+      const sentence = getExampleSentence(card);
+      if (sentence) speakSentence(sentence);
+      else playPronunciation(card.front, card.audioUrl);
+
+      const btn = document.getElementById('btnStudyPronounceBack');
       if (btn) {
         btn.classList.add('sound-active');
         setTimeout(() => btn.classList.remove('sound-active'), 400);
@@ -1462,6 +1556,9 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         playCurrentStudyPronounce();
+      } else if ((e.key === 'e' || e.key === 'E') && isFlipped) {
+        e.preventDefault();
+        playCurrentStudyExample();
       } else if (isFlipped) {
         if (e.key === '1') rateCard(1);
         else if (e.key === '2') rateCard(2);
@@ -1608,13 +1705,15 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         if (deck) {
           deck.name = name;
           deck.description = desc;
+          deck.updatedAt = Date.now();
         }
       } else {
         state.decks.push({
           id: 'deck_' + Date.now(),
           name,
           description: desc,
-          createdAt: Date.now()
+          createdAt: Date.now(),
+          updatedAt: Date.now()
         });
       }
 
@@ -1627,6 +1726,10 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       const deck = state.decks.find(d => d.id === deckId);
       if (!deck) return;
       if (confirm(`確定要刪除「${deck.name}」以及其中的所有記憶卡片嗎？此動作無法復原。`)) {
+        const delAt = Date.now();
+        state.deleted = state.deleted || {};
+        state.deleted[deckId] = delAt;
+        state.cards.filter(c => c.deckId === deckId).forEach(c => { state.deleted[c.id] = delAt; });
         state.decks = state.decks.filter(d => d.id !== deckId);
         state.cards = state.cards.filter(c => c.deckId !== deckId);
         saveState();
@@ -1699,6 +1802,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
           c.back = back;
           c.tags = tags;
           if (audioUrl) c.audioUrl = audioUrl;
+          c.updatedAt = Date.now();
         }
       } else {
         state.cards.push({
@@ -1712,7 +1816,8 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
           interval: 1,
           easeFactor: 2.5,
           nextReview: Date.now() - 1000,
-          lastReviewed: null
+          lastReviewed: null,
+          updatedAt: Date.now()
         });
       }
 
@@ -1724,6 +1829,8 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
 
     function deleteCard(cardId) {
       if (confirm('確定要刪除這張卡片嗎？')) {
+        state.deleted = state.deleted || {};
+        state.deleted[cardId] = Date.now();
         state.cards = state.cards.filter(c => c.id !== cardId);
         saveState();
         renderCardManagerList();
@@ -1922,6 +2029,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
       if (autoEl) autoEl.checked = !!state.settings?.autoPronounce;
       if (rateEl && state.settings?.speechRate) rateEl.value = String(state.settings.speechRate);
       renderUpdateUI();
+      renderSyncUI();
     }
 
     function toggleAutoPronounce(checked) {
@@ -1955,6 +2063,12 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
         try {
           const imported = JSON.parse(event.target.result);
           if (imported.decks && imported.cards) {
+            // 還原備份 = 以備份內容為準：將所有項目標記為「剛剛更新」，同步時才不會被舊的刪除記錄或雲端舊資料蓋掉
+            const now = Date.now();
+            imported.decks.forEach(d => { d.updatedAt = now; });
+            imported.cards.forEach(c => { c.updatedAt = now; });
+            imported.deleted = imported.deleted || {};
+            imported.settings = imported.settings || { autoPronounce: false, speechRate: 0.9 };
             state = imported;
             saveState();
             alert('🎉 備份還原成功！');
@@ -1971,7 +2085,14 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
 
     function resetToSampleDecks() {
       if (confirm('確定要重設為預設精選範例牌組嗎？現有資料將會被取代。')) {
+        const old = state;
         state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        const now = Date.now();
+        state.decks.forEach(d => { d.updatedAt = now; });
+        state.cards.forEach(c => { c.updatedAt = now; });
+        const keep = new Set([...state.decks.map(d => d.id), ...state.cards.map(c => c.id)]);
+        state.deleted = Object.assign({}, old.deleted || {});
+        [...(old.decks || []), ...(old.cards || [])].forEach(x => { if (!keep.has(x.id)) state.deleted[x.id] = now; });
         saveState();
         alert('已重設為預設範例題庫！');
         navigate('decks');
@@ -1980,7 +2101,10 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
 
     function clearAllData() {
       if (confirm('⚠️ 警告：這將會清除您所有的牌組與複習進度！確定要清空嗎？')) {
-        state = { decks: [], cards: [], stats: { totalReviews: 0, streak: 1, lastStudyDate: '', history: {} }, settings: { autoPronounce: false, speechRate: 0.9 } };
+        const now = Date.now();
+        const tomb = Object.assign({}, state.deleted || {});
+        [...(state.decks || []), ...(state.cards || [])].forEach(x => { tomb[x.id] = now; });
+        state = { decks: [], cards: [], stats: { totalReviews: 0, streak: 1, lastStudyDate: '', history: {} }, deleted: tomb, settings: state.settings || { autoPronounce: false, speechRate: 0.9 } };
         saveState();
         alert('所有資料已清空');
         navigate('decks');
@@ -1992,7 +2116,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     // 12b. APP VERSION & UPDATE CHECK
     // ==============================================
     // ⚠️ 發佈新版時：請同步修改此處與 sw.js 內的 APP_VERSION
-    const APP_VERSION = '1.2.0';
+    const APP_VERSION = '1.3.0';
     let updateInfo = { latest: null, available: false, lastChecked: null, error: null };
     let swRegistration = null;
     let isUpdating = false;
@@ -2092,6 +2216,278 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     }
 
     // ==============================================
+    // 12c. CROSS-DEVICE SYNC (GitHub Gist)
+    // ==============================================
+    // 原理：把牌組/卡片/學習紀錄存成「私密 Gist」中的一個 JSON 檔，各裝置以相同 Token 讀寫並自動合併。
+    // Token 只存在本機瀏覽器（獨立的 localStorage 鍵），不會被匯出到備份檔，也不會寫進 Gist。
+    const SYNC_CFG_KEY = 'memoria_sync_cfg_v1';
+    const SYNC_FILE = 'memoria-data.json';
+    let syncing = false;
+    let syncDirty = false;
+    let syncTimer = null;
+    let lastSyncAttempt = 0;
+
+    function loadSyncCfg() {
+      try { return JSON.parse(localStorage.getItem(SYNC_CFG_KEY)) || {}; } catch (e) { return {}; }
+    }
+    function saveSyncCfg(cfg) {
+      localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(cfg));
+    }
+    function isSyncLinked() {
+      return !!loadSyncCfg().token;
+    }
+
+    async function ghFetch(path, options = {}) {
+      const cfg = loadSyncCfg();
+      const headers = {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': 'Bearer ' + cfg.token
+      };
+      if (options.body) headers['Content-Type'] = 'application/json';
+      const res = await fetch('https://api.github.com' + path, Object.assign({ cache: 'no-store' }, options, { headers }));
+      if (!res.ok) {
+        const err = new Error('HTTP ' + res.status);
+        err.status = res.status;
+        throw err;
+      }
+      return res.json();
+    }
+
+    function syncErrorMessage(err) {
+      if (!navigator.onLine || err instanceof TypeError) return '📴 無法連線到 GitHub，請確認網路後再試。';
+      if (err.status === 401) return '⚠️ Token 無效或已過期，請重新產生 Token 並重新連結。';
+      if (err.status === 403) return '⚠️ 權限不足或已達 GitHub API 次數上限。請確認 Token 有勾選 gist 權限，或稍後再試。';
+      if (err.status === 404) return '⚠️ 找不到同步資料（Token 可能缺少 gist 權限）。';
+      return '⚠️ 同步失敗：' + (err.message || '未知錯誤');
+    }
+
+    // ---- 合併邏輯 ----
+    function syncItemTime(x) {
+      return Math.max(x.updatedAt || 0, x.lastReviewed || 0);
+    }
+
+    function mergeById(a, b, tomb) {
+      const map = new Map();
+      [...a, ...b].forEach(it => {
+        const cur = map.get(it.id);
+        if (!cur || syncItemTime(it) > syncItemTime(cur)) map.set(it.id, it); // 相同時間以本機為準
+      });
+      // 刪除記錄的時間 >= 項目最後修改時間 → 視為已刪除
+      return [...map.values()].filter(it => !(tomb[it.id] !== undefined && tomb[it.id] >= syncItemTime(it)));
+    }
+
+    function mergeStats(a, b) {
+      a = a || {}; b = b || {};
+      const history = Object.assign({}, b.history || {});
+      Object.keys(a.history || {}).forEach(k => { history[k] = Math.max(history[k] || 0, a.history[k]); });
+      const days = Object.keys(history).filter(k => history[k] > 0).sort();
+      let lastStudyDate = days.length ? days[days.length - 1] : (a.lastStudyDate || b.lastStudyDate || '');
+      let streak = Math.max(a.streak || 0, b.streak || 0, 1);
+      if (days.length) {
+        // 由合併後的每日紀錄重新計算連續天數
+        streak = 1;
+        for (let i = days.length - 1; i > 0; i--) {
+          const diff = Math.round((new Date(days[i]) - new Date(days[i - 1])) / 86400000);
+          if (diff === 1) streak++; else break;
+        }
+      }
+      return {
+        totalReviews: Math.max(a.totalReviews || 0, b.totalReviews || 0),
+        streak, lastStudyDate, history
+      };
+    }
+
+    function mergePayload(local, remote) {
+      const tomb = Object.assign({}, remote.deleted || {});
+      Object.keys(local.deleted || {}).forEach(k => { tomb[k] = Math.max(tomb[k] || 0, local.deleted[k]); });
+      // 刪除記錄只保留一年，避免無限增長
+      const cutoff = Date.now() - 365 * 86400000;
+      Object.keys(tomb).forEach(k => { if (tomb[k] < cutoff) delete tomb[k]; });
+
+      const decks = mergeById(local.decks || [], remote.decks || [], tomb);
+      const deckIds = new Set(decks.map(d => d.id));
+      let cards = mergeById(local.cards || [], remote.cards || [], tomb);
+      // 所屬牌組已被刪除的卡片一併移除
+      cards = cards.filter(c => deckIds.has(c.deckId) || tomb[c.deckId] === undefined);
+      return {
+        schema: 1,
+        decks, cards,
+        stats: mergeStats(local.stats, remote.stats),
+        deleted: tomb
+      };
+    }
+
+    function buildLocalPayload() {
+      return { schema: 1, decks: state.decks, cards: state.cards, stats: state.stats, deleted: state.deleted || {} };
+    }
+
+    async function findSyncGist() {
+      for (let page = 1; page <= 3; page++) {
+        const list = await ghFetch('/gists?per_page=100&page=' + page);
+        const hit = list.find(g => g.files && g.files[SYNC_FILE]);
+        if (hit) return hit.id;
+        if (list.length < 100) break;
+      }
+      return null;
+    }
+
+    async function readRemotePayload(gistId) {
+      const g = await ghFetch('/gists/' + gistId);
+      const f = g.files && g.files[SYNC_FILE];
+      if (!f) return null;
+      let text = f.content;
+      if (f.truncated || text == null) {
+        const r = await fetch(f.raw_url, { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        text = await r.text();
+      }
+      const data = JSON.parse(text);
+      if (!data || !Array.isArray(data.decks) || !Array.isArray(data.cards)) throw new Error('雲端資料格式不正確');
+      return data;
+    }
+
+    function renderSyncUI(msg, cls) {
+      const cfg = loadSyncCfg();
+      const linked = !!cfg.token;
+      const set = (id, fn) => { const el = document.getElementById(id); if (el) fn(el); };
+      set('syncSetupBox', el => el.classList.toggle('hidden', linked));
+      set('syncLinkedBox', el => el.classList.toggle('hidden', !linked));
+      set('syncLastTime', el => el.textContent = cfg.lastSync ? new Date(cfg.lastSync).toLocaleString('zh-TW', { hour12: false }) : '尚未同步');
+      set('syncStatus', el => {
+        el.textContent = msg || '';
+        el.className = 'text-xs leading-relaxed ' + (cls || 'text-stone-400') + (msg ? '' : ' hidden');
+      });
+      setSyncBusy();
+    }
+
+    function setSyncBusy() {
+      ['btnSyncLink', 'btnSyncNow'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.disabled = syncing; el.classList.toggle('opacity-60', syncing); }
+      });
+    }
+
+    async function syncNow(manual) {
+      if (syncing) return;
+      const cfg = loadSyncCfg();
+      if (!cfg.token) return;
+      syncing = true;
+      lastSyncAttempt = Date.now();
+      clearTimeout(syncTimer);
+      if (manual) renderSyncUI('同步中…', 'text-amber-400'); else setSyncBusy();
+      try {
+        if (!navigator.onLine) throw new TypeError('offline');
+        if (!cfg.gistId) {
+          cfg.gistId = await findSyncGist();
+        }
+        let remote = null;
+        if (cfg.gistId) {
+          try {
+            remote = await readRemotePayload(cfg.gistId);
+          } catch (e) {
+            if (e.status === 404) { cfg.gistId = null; } else { throw e; }
+          }
+        }
+        const local = buildLocalPayload();
+        const merged = remote ? mergePayload(local, remote) : mergePayload(local, { decks: [], cards: [], deleted: {} });
+
+        // 寫回本機（不經過 saveState，避免又觸發一次同步）
+        state.decks = merged.decks;
+        state.cards = merged.cards;
+        state.stats = merged.stats;
+        state.deleted = merged.deleted;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+        // 有差異才推送到雲端
+        const outText = JSON.stringify(merged);
+        const changed = !remote || JSON.stringify(mergePayload(remote, { decks: [], cards: [], deleted: {} })) !== outText;
+        if (!cfg.gistId) {
+          const created = await ghFetch('/gists', {
+            method: 'POST',
+            body: JSON.stringify({
+              description: 'Memoria 記憶卡同步資料（請勿刪除）',
+              public: false,
+              files: { [SYNC_FILE]: { content: outText } }
+            })
+          });
+          cfg.gistId = created.id;
+        } else if (changed) {
+          await ghFetch('/gists/' + cfg.gistId, {
+            method: 'PATCH',
+            body: JSON.stringify({ files: { [SYNC_FILE]: { content: outText } } })
+          });
+        }
+
+        cfg.lastSync = Date.now();
+        saveSyncCfg(cfg);
+        syncDirty = false;
+        renderSyncUI(manual ? `✅ 同步完成（${state.decks.length} 個牌組、${state.cards.length} 張卡片）` : '', 'text-emerald-400');
+
+        // 重新整理目前畫面（學習中不打斷）
+        if (currentView === 'decks') renderDecksOverview();
+        else if (currentView === 'cards') renderCardManagerList();
+        else if (currentView === 'stats') renderStats();
+      } catch (err) {
+        console.warn('[Sync] failed', err);
+        if (manual) renderSyncUI(syncErrorMessage(err), 'text-red-400');
+      } finally {
+        syncing = false;
+        setSyncBusy();
+      }
+    }
+
+    async function linkSync() {
+      const input = document.getElementById('syncTokenInput');
+      const token = (input?.value || '').trim();
+      if (!token) { renderSyncUI('請先貼上 GitHub Token', 'text-red-400'); return; }
+      saveSyncCfg({ token });
+      renderSyncUI('驗證 Token 中…', 'text-amber-400');
+      try {
+        await ghFetch('/gists?per_page=1'); // 驗證 Token 與 gist 權限
+      } catch (err) {
+        localStorage.removeItem(SYNC_CFG_KEY);
+        renderSyncUI(syncErrorMessage(err), 'text-red-400');
+        return;
+      }
+      if (input) input.value = '';
+      await syncNow(true);
+    }
+
+    function unlinkSync() {
+      if (!confirm('確定要中斷同步嗎？\n這台裝置上的資料會保留，只是不再與雲端同步（雲端的資料也不會被刪除）。')) return;
+      localStorage.removeItem(SYNC_CFG_KEY);
+      clearTimeout(syncTimer);
+      renderSyncUI('已中斷同步連結', 'text-stone-400');
+    }
+
+    function markSyncDirty() {
+      if (!isSyncLinked()) return;
+      syncDirty = true;
+      scheduleAutoSync();
+    }
+
+    function scheduleAutoSync() {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        if (currentView === 'study') { scheduleAutoSync(); return; } // 複習中先不同步，避免打斷
+        syncNow(false);
+      }, 8000);
+    }
+
+    function initAutoSync() {
+      if (isSyncLinked()) setTimeout(() => { if (currentView !== 'study') syncNow(false); }, 3000);
+      document.addEventListener('visibilitychange', () => {
+        if (!isSyncLinked()) return;
+        if (document.visibilityState === 'hidden' && syncDirty) {
+          syncNow(false); // 離開畫面前盡快把變更送出
+        } else if (document.visibilityState === 'visible' && currentView !== 'study' && Date.now() - lastSyncAttempt > 30000) {
+          syncNow(false); // 回到前景時拉取另一台裝置的更新
+        }
+      });
+      window.addEventListener('online', () => { if (isSyncLinked() && syncDirty) syncNow(false); });
+    }
+
+    // ==============================================
     // 13. PWA SERVICE WORKER & INSTALL LOGIC
     // ==============================================
     let deferredPrompt = null;
@@ -2170,6 +2566,7 @@ Banana,香蕉" class="w-full bg-stone-950 border border-stone-800 rounded-xl p-3
     document.addEventListener('DOMContentLoaded', () => {
       renderDecksOverview();
       renderUpdateUI();
+      initAutoSync();
       setTimeout(() => checkForUpdate(false), 2000); // 啟動後靜默檢查一次
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') checkForUpdate(false);

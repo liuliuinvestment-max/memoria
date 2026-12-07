@@ -1,5 +1,5 @@
 // ⚠️ 發佈新版時：請同步修改此處與 index.html 內的 APP_VERSION
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const CACHE_NAME = 'memoria-anki-pwa-v' + APP_VERSION;
 const ASSETS_TO_CACHE = [
   './',
@@ -39,6 +39,10 @@ self.addEventListener('activate', (event) => {
 // Fetch: Stale-While-Revalidate / Cache-First strategy
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  // 同步用的 GitHub API / Gist 一律直接走網路，不可使用快取（否則會讀到舊資料）
+  const host = new URL(event.request.url).hostname;
+  if (host === 'api.github.com' || host.endsWith('githubusercontent.com')) return;
 
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
